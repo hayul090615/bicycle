@@ -1398,7 +1398,21 @@ button:focus-visible, input:focus-visible { outline: 3px solid #73e0bd; outline-
 .tour-journey-pin--destination > span { width: 36px; color: #fff; background: transparent; font-size: 11px; text-shadow: 0 1px 2px #a51717aa; }
 .tour-journey-pin--start { width: 20px; height: 20px; filter: drop-shadow(0 2px 4px #123f8c88); }
 .tour-journey-pin--start::before { top: 1px; left: 1px; width: 18px; height: 18px; border: 3px solid #fff; border-radius: 50%; background: #2878e5; transform: none; box-shadow: 0 0 0 2px #2878e566; }
-.tour-journey-pin--start > span { display: none; }
+.tour-journey-pin--start > span {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  width: max-content;
+  height: auto;
+  margin: 0;
+  padding: .32rem .48rem;
+  transform: translateX(-50%);
+  border: 1px solid #d4e5ff;
+  border-radius: 999px;
+  color: #174c92;
+  font-size: .7rem;
+  line-height: 1.1;
+}
 .tour-leaflet-location-icon { border: 0 !important; background: transparent !important; }
 @media (max-width: 990px) {
   .tour-route-finder { margin-bottom: 1rem; }

@@ -296,40 +296,25 @@ const seasonGuides: Record<TourSeason, { title: [string, string]; atmosphere: [s
 }
 
 /** 목적지·현재 위치·선택 구간이 보이도록 Leaflet 중심과 축척을 맞춘다. */
-function FocusMap({ points, linePoints, approachPoints, walkingPoints, selectedStop, hasDestination, userLocation, locationFocusRequest, zoomRequest }: { points: LatLngExpression[]; linePoints: LatLngExpression[]; approachPoints: LatLngExpression[]; walkingPoints: LatLngExpression[]; selectedStop: number | null; hasDestination: boolean; userLocation: Coordinates | null; locationFocusRequest: number; zoomRequest: MapZoomRequest | null }) {
+function FocusMap({ points, linePoints, approachPoints, walkingPoints, selectedStop, hasDestination, userLocation, locationFocusRequest, onLocationFocused, zoomRequest }: { points: LatLngExpression[]; linePoints: LatLngExpression[]; approachPoints: LatLngExpression[]; walkingPoints: LatLngExpression[]; selectedStop: number | null; hasDestination: boolean; userLocation: Coordinates | null; locationFocusRequest: number; onLocationFocused: () => void; zoomRequest: MapZoomRequest | null }) {
   const map = useMap()
   // useRef는 지도 객체나 이전 값을 기억하는 상자다. current를 바꿔도 화면을 다시 그리지는 않는다.
   const lastFocusRequest = useRef(0)
-  const initialSeoulViewAt = useRef<number | null>(null)
-  const focusTimer = useRef<number | null>(null)
+  const initialViewSet = useRef(false)
   const userLocationRef = useRef(userLocation)
   userLocationRef.current = userLocation
   const locationOutsideMap = userLocation !== null && !isWithinSeoulMapBounds(userLocation.lat, userLocation.lng)
   // 화면이 열리거나 대괄호 안의 값이 바뀌면 실행한다. return 안의 함수는 이전 작업을 정리할 때 실행된다.
-  useEffect(() => () => {
-    if (focusTimer.current !== null) window.clearTimeout(focusTimer.current)
-  }, [])
   useEffect(() => {
     map.setMaxBounds(locationOutsideMap ? latLngBounds([]) : latLngBounds(SEOUL_BIKE_MAP_BOUNDS_LATLNG))
   }, [locationOutsideMap, map])
   useEffect(() => {
     const currentLocation = userLocationRef.current
-    if (!hasDestination && selectedStop === null && initialSeoulViewAt.current === null) {
-      map.fitBounds(latLngBounds(SEOUL_BIKE_MAP_BOUNDS_LATLNG), { padding: [28, 28], maxZoom: 10, animate: false })
-      initialSeoulViewAt.current = Date.now()
-    }
     if (locationFocusRequest > lastFocusRequest.current && currentLocation) {
-      if (focusTimer.current !== null) window.clearTimeout(focusTimer.current)
-      const focus = () => {
-        lastFocusRequest.current = locationFocusRequest
-        const latestLocation = userLocationRef.current ?? currentLocation
-        map.setView([latestLocation.lat, latestLocation.lng], 16, { animate: true, duration: 0.8 })
-        focusTimer.current = null
-      }
-      const overviewAt = initialSeoulViewAt.current
-      const delay = overviewAt === null ? 0 : Math.max(0, 1_000 - (Date.now() - overviewAt))
-      if (delay) focusTimer.current = window.setTimeout(focus, delay)
-      else focus()
+      lastFocusRequest.current = locationFocusRequest
+      initialViewSet.current = true
+      map.stop().setView([currentLocation.lat, currentLocation.lng], 16, { animate: false })
+      onLocationFocused()
       return
     }
     if (!hasDestination && locationFocusRequest > 0 && selectedStop === null && currentLocation) return
@@ -339,13 +324,15 @@ function FocusMap({ points, linePoints, approachPoints, walkingPoints, selectedS
       lastFocusRequest.current = Math.max(lastFocusRequest.current, locationFocusRequest)
       return
     }
-    if (!hasDestination && selectedStop === null && initialSeoulViewAt.current !== null) {
+    if (selectedStop === null) {
+      if (!initialViewSet.current) map.fitBounds(latLngBounds(SEOUL_BIKE_MAP_BOUNDS_LATLNG), { padding: [28, 28], maxZoom: 10, animate: false })
+      initialViewSet.current = true
       return
     }
     if (approachPoints.length) map.fitBounds(latLngBounds(selectedStop === null ? [...linePoints, ...approachPoints, ...walkingPoints] : [...approachPoints, ...walkingPoints]), { padding: [42, 42], maxZoom: 15, animate: false })
     else if (selectedStop === null) map.fitBounds(latLngBounds(linePoints), { padding: [45, 45], maxZoom: 14, animate: false })
     else map.setView(points[selectedStop], 15, { animate: false })
-  }, [map, points, linePoints, approachPoints, walkingPoints, selectedStop, hasDestination, locationFocusRequest])
+  }, [map, points, linePoints, approachPoints, walkingPoints, selectedStop, hasDestination, locationFocusRequest, onLocationFocused])
   useEffect(() => {
     if (!zoomRequest) return
     map.stop().setZoom(map.getZoom() + zoomRequest.delta, { animate: false })
@@ -615,7 +602,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   const [routeSearch, setRouteSearch] = useState('')
   const preview = useRef<HTMLElement>(null)
   const text = (en: string, ko: string) => siteText(locale, en, ko)
-  const finishInitialMapSequence = (delayMs: number) => {
+  const finishInitialMapSequence = useCallback((delayMs: number) => {
     if (!onInitialMapSequenceComplete || initialMapSequenceCompletedRef.current || initialMapSequenceTimerRef.current !== null) return
     initialMapSequenceTimerRef.current = window.setTimeout(() => {
       initialMapSequenceTimerRef.current = null
@@ -623,7 +610,8 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
       initialMapSequenceCompletedRef.current = true
       onInitialMapSequenceComplete()
     }, delayMs)
-  }
+  }, [onInitialMapSequenceComplete])
+  const confirmLocationFocused = useCallback(() => finishInitialMapSequence(2_300), [finishInitialMapSequence])
   useEffect(() => () => {
     if (initialMapSequenceTimerRef.current !== null) window.clearTimeout(initialMapSequenceTimerRef.current)
   }, [])
@@ -995,7 +983,6 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
       setTrackingLocation(true)
       if (request.focusOnSuccess) {
         setLocationFocusRequest(serial => serial + 1)
-        finishInitialMapSequence(2_300)
       }
       let closest: { route: TouristRoute; distance: number } | null = null
       for (const candidate of routes) {
@@ -1486,7 +1473,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   }
   const locationIcon = useMemo(() => divIcon({
     className: 'tour-leaflet-location-icon',
-    html: `<span class="tour-journey-pin tour-journey-pin--start"><span>${siteText(locale, 'Start', '출발')}</span></span>`,
+    html: `<span class="tour-journey-pin tour-journey-pin--start"><span>${siteText(locale, 'My location', '내 위치')}</span></span>`,
     iconSize: [22, 22],
     iconAnchor: [11, 11],
   }), [locale])
@@ -1500,7 +1487,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
     <Polygon positions={SEOUL_BOUNDARY_LATLNG} pathOptions={{ stroke: false, fillColor: SEOUL_AREA_COLOR, fillOpacity: SEOUL_AREA_OPACITY }} interactive={false} />
     <Polyline positions={SEOUL_BOUNDARY_LATLNG} pathOptions={{ color: SEOUL_BOUNDARY_ACCENT_COLOR, weight: SEOUL_BOUNDARY_ACCENT_WIDTH, opacity: 1, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
     <Polyline positions={SEOUL_BOUNDARY_LATLNG} pathOptions={{ color: SEOUL_BOUNDARY_COLOR, weight: SEOUL_BOUNDARY_WIDTH, opacity: 1, dashArray: '10 7', lineCap: 'round', lineJoin: 'round' }} interactive={false} />
-    <FocusMap points={points} linePoints={linePoints} approachPoints={approachPoints} walkingPoints={walkingPoints} selectedStop={selectedStop} hasDestination={hasDestination} userLocation={userLocation} locationFocusRequest={locationFocusRequest} zoomRequest={zoomRequest} />
+    <FocusMap points={points} linePoints={linePoints} approachPoints={approachPoints} walkingPoints={walkingPoints} selectedStop={selectedStop} hasDestination={hasDestination} userLocation={userLocation} locationFocusRequest={locationFocusRequest} onLocationFocused={confirmLocationFocused} zoomRequest={zoomRequest} />
     <MapCenterReporter onChange={reportMapCenter} />
     <DestinationPickerMapEvents enabled={destinationPicking} onPick={chooseCustomDestination} />
     {showRidingRoute && <Polyline positions={linePoints} pathOptions={{ color: '#294c3a', weight: 9, opacity: .95 }} />}
@@ -1518,7 +1505,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
       icon={divIcon({ className: `tour-amenity-icon tour-amenity-icon--${amenity.kind}`, html: `<span>${AMENITY_DISPLAY[amenity.kind].icon}</span><b>${siteText(locale, AMENITY_DISPLAY[amenity.kind].shortEn, AMENITY_DISPLAY[amenity.kind].shortKo)}</b>`, iconSize: [86, 34], iconAnchor: [43, 17] })}>
       <Tooltip>{amenityTitle(amenity, locale)} · {distanceLabel(amenity.distanceMeters)}</Tooltip>
     </Marker>)}
-    {userLocation && <Marker position={[userLocation.lat, userLocation.lng]} icon={locationIcon} zIndexOffset={1000}>
+    {userLocation && <Marker position={[userLocation.lat, userLocation.lng]} title={text('You are here', '내 위치')} icon={locationIcon} zIndexOffset={1000}>
       <Tooltip direction="top">{text('You are here', '내 위치')}{userLocation.accuracy !== undefined ? ` · ±${Math.round(userLocation.accuracy)} m` : ''}</Tooltip>
     </Marker>}
     {hasDestination && arrivalMarker && <Marker position={[arrivalMarker.point[1], arrivalMarker.point[0]]}
@@ -1830,17 +1817,17 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
               : <a className="tour-roadview-toggle" href={kakaoRoadviewUrl(mapCenter)} target="_blank" rel="noopener noreferrer">{text('Roadview', '로드뷰')}</a>}
             <button type="button" onClick={showCurrentLocation} aria-busy={locating} aria-label={text('Show my current location', '내 현재 위치 표시')}>{locating ? text('Locating…', '위치 확인 중…') : text('My location', '내 위치')}</button>
           </div>
-          {locationFeedbackRequested && locationFeedback && <p className="tour-map-location-feedback" role="status">{locationFeedback}</p>}
+          {(locationFeedbackRequested || !userLocation) && locationFeedback && <p className="tour-map-location-feedback" role="status">{locationFeedback}</p>}
         </nav>
     {view === 'city' && <Suspense fallback={<div className="tour-maplibre-3d tour-map-starting">{map}<p className="tour-map-loading-label" role="status">{text('Preparing the 3D city view…', '3D 도시 지도를 준비하고 있어요…')}</p></div>}>
-          <MapLibreRoute3D onMapCenterChange={reportMapCenter} key={view} viewMode="city" route={route} routePath={displayRoutePath} elevationProfile={elevationPoints} activeStopIndexes={activeStopIndexes} originStopIndex={originStopIndex} viaStopIndex={viaStopIndex} accessPath={approachPath} accessEstimated={activeApproachRoute?.estimated ?? false} walkPath={walkingPath} pickupStation={pickupStation} amenities={routeAmenities} showAmenities={showAmenities} bikeStations={mapBikeStations} showBikeStations={showBikeStations} season={displaySeason} weather={mapWeather} nightSky={nightSkyActive} routeConditions={routeConditions} restaurants={routeRestaurants} showCourse={showRidingRoute} hasDestination={hasDestination} showRestaurants={showRestaurants} showRoadInfo={showRoadInfo} showRiders={showRiders} cctvCameras={cctvCameras} showCctv={showCctv} showShadows={showShadows} locationFocusRequest={locationFocusRequest} zoomRequest={zoomRequest} rotationRequest={rotationRequest} onFoodGuideOpen={openFoodGuideAt} locale={locale} userLocation={userLocation} selectedStop={selectedStop} onSelectStop={selectStop} destinationPicking={destinationPicking} customDestination={customDestination} onPickDestination={chooseCustomDestination} onHoverStop={hoverStop} shadowAzimuth={solar.shadowAzimuth} sunElevation={solar.elevation} fallback={map} />
+          <MapLibreRoute3D onMapCenterChange={reportMapCenter} key={view} viewMode="city" route={route} routePath={displayRoutePath} elevationProfile={elevationPoints} activeStopIndexes={activeStopIndexes} originStopIndex={originStopIndex} viaStopIndex={viaStopIndex} accessPath={approachPath} accessEstimated={activeApproachRoute?.estimated ?? false} walkPath={walkingPath} pickupStation={pickupStation} amenities={routeAmenities} showAmenities={showAmenities} bikeStations={mapBikeStations} showBikeStations={showBikeStations} season={displaySeason} weather={mapWeather} nightSky={nightSkyActive} routeConditions={routeConditions} restaurants={routeRestaurants} showCourse={showRidingRoute} hasDestination={hasDestination} showRestaurants={showRestaurants} showRoadInfo={showRoadInfo} showRiders={showRiders} cctvCameras={cctvCameras} showCctv={showCctv} showShadows={showShadows} locationFocusRequest={locationFocusRequest} onLocationFocused={confirmLocationFocused} zoomRequest={zoomRequest} rotationRequest={rotationRequest} onFoodGuideOpen={openFoodGuideAt} locale={locale} userLocation={userLocation} selectedStop={selectedStop} onSelectStop={selectStop} destinationPicking={destinationPicking} customDestination={customDestination} onPickDestination={chooseCustomDestination} onHoverStop={hoverStop} shadowAzimuth={solar.shadowAzimuth} sunElevation={solar.elevation} fallback={map} />
         </Suspense>}
-        {view === 'google' && hasGoogleMapsKey && <GoogleRoute3D route={route} routePath={displayRoutePath} elevationProfile={elevationPoints} activeStopIndexes={activeStopIndexes} originStopIndex={originStopIndex} viaStopIndex={viaStopIndex} accessPath={approachPath} routeConditions={routeConditions} restaurants={routeRestaurants} amenities={routeAmenities} showAmenities={showAmenities} showCourse={showRidingRoute} showRestaurants={showRestaurants} showRoadInfo={showRoadInfo} showRiders={showRiders} showCctv={showCctv} cctvCameras={cctvCameras} locationFocusRequest={locationFocusRequest} zoomRequest={zoomRequest} rotationRequest={rotationRequest} locale={locale} userLocation={userLocation} selectedStop={selectedStop} onSelectStop={selectStop} onHoverStop={hoverStop} onFoodGuideOpen={openFoodGuideAt} fallback={map} />}
-        {view === 'kakao' && hasKakaoMapsKey && <KakaoRouteMap route={route} routePath={displayRoutePath} elevationProfile={elevationPoints} activeStopIndexes={activeStopIndexes} originStopIndex={originStopIndex} viaStopIndex={viaStopIndex} accessPath={approachPath} accessEstimated={activeApproachRoute?.estimated ?? false} walkPath={walkingPath} amenities={routeAmenities} showAmenities={showAmenities} bikeStations={mapBikeStations} showBikeStations={showBikeStations} onMapCenterChange={reportMapCenter} showRiders={showRiders} routeConditions={routeConditions} restaurants={routeRestaurants} showCourse={showRidingRoute} hasDestination={hasDestination} showRestaurants={showRestaurants} showRoadInfo={showRoadInfo} showCctv={showCctv} cctvCameras={cctvCameras} locationFocusRequest={locationFocusRequest} zoomRequest={zoomRequest} locale={locale} userLocation={userLocation} selectedStop={selectedStop} kakaoMapType={kakaoMapType} roadviewEnabled={roadviewEnabled} roadviewPosition={roadviewPosition} onSelectRoadview={selectRoadview} onSelectStop={selectStop} destinationPicking={destinationPicking} customDestination={customDestination} onPickDestination={chooseCustomDestination} onHoverStop={hoverStop} onFoodGuideOpen={openFoodGuideAt} fallback={map} />}
+        {view === 'google' && hasGoogleMapsKey && <GoogleRoute3D route={route} routePath={displayRoutePath} elevationProfile={elevationPoints} activeStopIndexes={activeStopIndexes} originStopIndex={originStopIndex} viaStopIndex={viaStopIndex} accessPath={approachPath} routeConditions={routeConditions} restaurants={routeRestaurants} amenities={routeAmenities} showAmenities={showAmenities} showCourse={showRidingRoute} showRestaurants={showRestaurants} showRoadInfo={showRoadInfo} showRiders={showRiders} showCctv={showCctv} cctvCameras={cctvCameras} locationFocusRequest={locationFocusRequest} onLocationFocused={confirmLocationFocused} zoomRequest={zoomRequest} rotationRequest={rotationRequest} locale={locale} userLocation={userLocation} selectedStop={selectedStop} onSelectStop={selectStop} onHoverStop={hoverStop} onFoodGuideOpen={openFoodGuideAt} fallback={map} />}
+        {view === 'kakao' && hasKakaoMapsKey && <KakaoRouteMap route={route} routePath={displayRoutePath} elevationProfile={elevationPoints} activeStopIndexes={activeStopIndexes} originStopIndex={originStopIndex} viaStopIndex={viaStopIndex} accessPath={approachPath} accessEstimated={activeApproachRoute?.estimated ?? false} walkPath={walkingPath} amenities={routeAmenities} showAmenities={showAmenities} bikeStations={mapBikeStations} showBikeStations={showBikeStations} onMapCenterChange={reportMapCenter} showRiders={showRiders} routeConditions={routeConditions} restaurants={routeRestaurants} showCourse={showRidingRoute} hasDestination={hasDestination} showRestaurants={showRestaurants} showRoadInfo={showRoadInfo} showCctv={showCctv} cctvCameras={cctvCameras} locationFocusRequest={locationFocusRequest} onLocationFocused={confirmLocationFocused} zoomRequest={zoomRequest} locale={locale} userLocation={userLocation} selectedStop={selectedStop} kakaoMapType={kakaoMapType} roadviewEnabled={roadviewEnabled} roadviewPosition={roadviewPosition} onSelectRoadview={selectRoadview} onSelectStop={selectStop} destinationPicking={destinationPicking} customDestination={customDestination} onPickDestination={chooseCustomDestination} onHoverStop={hoverStop} onFoodGuideOpen={openFoodGuideAt} fallback={map} />}
         {roadviewEnabled && view === 'kakao' && roadviewTarget && <KakaoRoadviewPanel target={roadviewTarget} locale={locale} onClose={closeRoadview} onPositionChange={reportRoadviewPosition} routePath={roadviewRoutePath} terrainPath={routedPath} elevationProfile={elevationPoints} directions={roadviewDirections} destination={hasDestination ? destinationStation : null} onDestinationArrival={celebrateRoadviewArrival} />}
         {roadviewEnabled && <div className="tour-roadview-map-hint" role="status"><span>{text('Click a highlighted road to view the street', '표시된 도로를 누르면 거리 사진을 볼 수 있어요')}</span><button type="button" onClick={closeRoadview}>{text('Exit Roadview', '로드뷰 종료')}</button></div>}
         {(view === 'satellite' || view === 'map') && <Suspense fallback={<div className="tour-maplibre-3d tour-map-starting">{map}</div>}>
-          <MapLibreRoute3D onMapCenterChange={reportMapCenter} key={view} viewMode={view} route={route} routePath={displayRoutePath} elevationProfile={elevationPoints} activeStopIndexes={activeStopIndexes} originStopIndex={originStopIndex} viaStopIndex={viaStopIndex} accessPath={approachPath} accessEstimated={activeApproachRoute?.estimated ?? false} walkPath={walkingPath} pickupStation={pickupStation} amenities={routeAmenities} showAmenities={showAmenities} bikeStations={mapBikeStations} showBikeStations={showBikeStations} season={displaySeason} weather={mapWeather} nightSky={nightSkyActive} routeConditions={routeConditions} restaurants={routeRestaurants} showCourse={showRidingRoute} hasDestination={hasDestination} showRestaurants={showRestaurants} showRoadInfo={showRoadInfo} showRiders={showRiders} cctvCameras={cctvCameras} showCctv={showCctv} showShadows={showShadows} locationFocusRequest={locationFocusRequest} zoomRequest={zoomRequest} rotationRequest={rotationRequest} onFoodGuideOpen={openFoodGuideAt} locale={locale} userLocation={userLocation} selectedStop={selectedStop} onSelectStop={selectStop} destinationPicking={destinationPicking} customDestination={customDestination} onPickDestination={chooseCustomDestination} onHoverStop={hoverStop} shadowAzimuth={solar.shadowAzimuth} sunElevation={solar.elevation} fallback={map} />
+          <MapLibreRoute3D onMapCenterChange={reportMapCenter} key={view} viewMode={view} route={route} routePath={displayRoutePath} elevationProfile={elevationPoints} activeStopIndexes={activeStopIndexes} originStopIndex={originStopIndex} viaStopIndex={viaStopIndex} accessPath={approachPath} accessEstimated={activeApproachRoute?.estimated ?? false} walkPath={walkingPath} pickupStation={pickupStation} amenities={routeAmenities} showAmenities={showAmenities} bikeStations={mapBikeStations} showBikeStations={showBikeStations} season={displaySeason} weather={mapWeather} nightSky={nightSkyActive} routeConditions={routeConditions} restaurants={routeRestaurants} showCourse={showRidingRoute} hasDestination={hasDestination} showRestaurants={showRestaurants} showRoadInfo={showRoadInfo} showRiders={showRiders} cctvCameras={cctvCameras} showCctv={showCctv} showShadows={showShadows} locationFocusRequest={locationFocusRequest} onLocationFocused={confirmLocationFocused} zoomRequest={zoomRequest} rotationRequest={rotationRequest} onFoodGuideOpen={openFoodGuideAt} locale={locale} userLocation={userLocation} selectedStop={selectedStop} onSelectStop={selectStop} destinationPicking={destinationPicking} customDestination={customDestination} onPickDestination={chooseCustomDestination} onHoverStop={hoverStop} shadowAzimuth={solar.shadowAzimuth} sunElevation={solar.elevation} fallback={map} />
         </Suspense>}
         <section id="tour-mobile-route-sheet" ref={mobileSheetRef} hidden={hasDestination && !directionsPanelVisible} className={`tour-mobile-route-sheet${mobileSheetExpanded ? ' is-expanded' : ''}${hasDestination ? ' is-navigating' : ''}`} aria-label={text("Selected bike route", "\uC120\uD0DD\uD55C \uC790\uC804\uAC70 \uCF54\uC2A4")}>
           <button type="button" className="tour-mobile-sheet-handle" aria-controls="tour-mobile-route-sheet" aria-expanded={mobileSheetExpanded} aria-label={mobileSheetExpanded ? text('Collapse directions', '길 안내 접기') : text('Show all directions', '전체 길 안내 보기')} onClick={() => setMobileSheetExpanded(expanded => !expanded)}><i /></button>
