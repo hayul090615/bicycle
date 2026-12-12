@@ -15,7 +15,6 @@ import { KakaoRoadviewPanel } from './KakaoRoadviewPanel'
 import { DestinationArrival } from './DestinationArrival'
 import { useDestinationArrival } from '../hooks/useDestinationArrival'
 import { useNearbyPlaces } from '../hooks/useNearbyPlaces'
-import { useNearbySignals } from '../hooks/useNearbySignals'
 import { MapDiscoveryBar, type DiscoveryCategory } from './MapDiscoveryBar'
 import { PlaceReviewPopup } from './PlaceReviewPopup'
 import { MAP_NEARBY_RADIUS_METERS, type NearbyPlaceCategory } from '../services/nearbyPlaces'
@@ -29,7 +28,7 @@ import { fetchBikePath, fetchBikePaths, fetchWalkingPath, type BikeRouteInstruct
 import { fetchNearbyBikeStations, nearestSnapshotStations, type NearbyBikeStation } from '../services/nearbyBikes'
 import { usePublicCctvData } from '../hooks/usePublicCctvData'
 import { clusterPublicCameras, nearbyPublicCameras } from '../services/publicCctv'
-import { fetchRouteAmenities, fetchRouteElevationProfile, fetchRouteGrades, fetchRouteSignals, type RouteAmenity, type RouteCondition, type RouteElevationPoint, type RouteRestaurant } from '../services/routeConditions'
+import { fetchRouteAmenities, fetchRouteElevationProfile, fetchRouteGrades, type RouteAmenity, type RouteCondition, type RouteElevationPoint, type RouteRestaurant } from '../services/routeConditions'
 import { fetchSeoulToiletsAlongRoute } from '../services/seoulToilets'
 import { isInsideSeoul, isWithinSeoulMapBounds, SEOUL_BIKE_MAP_BOUNDS_LATLNG, SEOUL_BOUNDARY, SEOUL_BOUNDARY_COLOR, SEOUL_BOUNDARY_WIDTH, SEOUL_BOUNDARY_ACCENT_COLOR, SEOUL_BOUNDARY_ACCENT_WIDTH, SEOUL_AREA_COLOR, SEOUL_AREA_OPACITY, SEOUL_OUTSIDE_MASK, SEOUL_OUTSIDE_DIM_COLOR, SEOUL_OUTSIDE_DIM_OPACITY } from '../data/seoulBoundary'
 import { coloredRouteSegments } from '../services/routeGradient'
@@ -43,6 +42,7 @@ const SEOUL_BOUNDARY_LATLNG = SEOUL_BOUNDARY.map(([lng, lat]) => [lat, lng] as L
 const SEOUL_MASK_LATLNG = SEOUL_OUTSIDE_MASK.geometry.coordinates.map(ring => ring.map(([lng, lat]) => [lat, lng] as LatLngExpression))
 const EMPTY_STOP_INDEXES: number[] = []
 const EMPTY_ROUTE_AMENITIES: RouteAmenity[] = []
+const EMPTY_ROUTE_CONDITIONS: RouteCondition[] = []
 const EMPTY_ROUTE_ELEVATION: RouteElevationPoint[] = []
 const EMPTY_ROUTE_RESTAURANTS: RouteRestaurant[] = []
 type Coordinates = { lat: number; lng: number; heading?: number; accuracy?: number; timestamp?: number }
@@ -300,11 +300,12 @@ const seasonGuides: Record<TourSeason, { title: [string, string]; atmosphere: [s
 }
 
 /** 목적지·현재 위치·선택 구간이 보이도록 Leaflet 중심과 축척을 맞춘다. */
-function FocusMap({ points, linePoints, approachPoints, walkingPoints, selectedStop, hasDestination, userLocation, locationFocusRequest, onLocationFocused, zoomRequest }: { points: LatLngExpression[]; linePoints: LatLngExpression[]; approachPoints: LatLngExpression[]; walkingPoints: LatLngExpression[]; selectedStop: number | null; hasDestination: boolean; userLocation: Coordinates | null; locationFocusRequest: number; onLocationFocused: () => void; zoomRequest: MapZoomRequest | null }) {
+function FocusMap({ points, linePoints, approachPoints, walkingPoints, selectedStop, hasDestination, cameraKey, userLocation, locationFocusRequest, onLocationFocused, zoomRequest }: { points: LatLngExpression[]; linePoints: LatLngExpression[]; approachPoints: LatLngExpression[]; walkingPoints: LatLngExpression[]; selectedStop: number | null; hasDestination: boolean; cameraKey: string; userLocation: Coordinates | null; locationFocusRequest: number; onLocationFocused: () => void; zoomRequest: MapZoomRequest | null }) {
   const map = useMap()
   // useRef는 지도 객체나 이전 값을 기억하는 상자다. current를 바꿔도 화면을 다시 그리지는 않는다.
   const lastFocusRequest = useRef(0)
   const initialViewSet = useRef(false)
+  const mapMovedByUser = useRef(false)
   const userLocationRef = useRef(userLocation)
   userLocationRef.current = userLocation
   const locationOutsideMap = userLocation !== null && !isWithinSeoulMapBounds(userLocation.lat, userLocation.lng)
@@ -312,6 +313,12 @@ function FocusMap({ points, linePoints, approachPoints, walkingPoints, selectedS
   useEffect(() => {
     map.setMaxBounds(locationOutsideMap ? latLngBounds([]) : latLngBounds(SEOUL_BIKE_MAP_BOUNDS_LATLNG))
   }, [locationOutsideMap, map])
+  useEffect(() => {
+    const markMapMoved = () => { mapMovedByUser.current = true }
+    map.on('dragstart', markMapMoved)
+    return () => { map.off('dragstart', markMapMoved) }
+  }, [map])
+  useEffect(() => { mapMovedByUser.current = false }, [cameraKey])
   useEffect(() => {
     const currentLocation = userLocationRef.current
     if (locationFocusRequest > lastFocusRequest.current && currentLocation) {
@@ -321,6 +328,7 @@ function FocusMap({ points, linePoints, approachPoints, walkingPoints, selectedS
       onLocationFocused()
       return
     }
+    if (mapMovedByUser.current) return
     if (!hasDestination && locationFocusRequest > 0 && selectedStop === null && currentLocation) return
     if (hasDestination) {
       const routeBounds = [...linePoints, ...approachPoints, ...walkingPoints]
@@ -336,9 +344,10 @@ function FocusMap({ points, linePoints, approachPoints, walkingPoints, selectedS
     if (approachPoints.length) map.fitBounds(latLngBounds(selectedStop === null ? [...linePoints, ...approachPoints, ...walkingPoints] : [...approachPoints, ...walkingPoints]), { padding: [42, 42], maxZoom: 15, animate: false })
     else if (selectedStop === null) map.fitBounds(latLngBounds(linePoints), { padding: [45, 45], maxZoom: 14, animate: false })
     else map.setView(points[selectedStop], 15, { animate: false })
-  }, [map, points, linePoints, approachPoints, walkingPoints, selectedStop, hasDestination, locationFocusRequest, onLocationFocused])
+  }, [map, cameraKey, points, linePoints, approachPoints, walkingPoints, selectedStop, hasDestination, locationFocusRequest, onLocationFocused])
   useEffect(() => {
     if (!zoomRequest) return
+    mapMovedByUser.current = true
     map.stop().setZoom(map.getZoom() + zoomRequest.delta, { animate: false })
   }, [map, zoomRequest])
   return null
@@ -489,16 +498,15 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   const [locationError, setLocationError] = useState<LocationError | null>(null)
   const [locationFeedbackRequested, setLocationFeedbackRequested] = useState(false)
   const [nearestResult, setNearestResult] = useState<{ routeId: string; distance: number } | null>(null)
-  const [routeOptions, setRouteOptions] = useState<{ key: string; routes: Array<{ route: BikeRouteResult; signalCount: number | null }> } | null>(null)
+  const [routeOptions, setRouteOptions] = useState<{ key: string; routes: Array<{ route: BikeRouteResult }> } | null>(null)
   const [routeGuidanceStatus, setRouteGuidanceStatus] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle')
   const [amenitiesState, setAmenitiesState] = useState<{ routeId: string; places: RouteAmenity[]; status: 'loading' | 'ready' | 'unavailable' } | null>(null)
   const [elevationState, setElevationState] = useState<{ key: string; points: RouteElevationPoint[]; status: 'loading' | 'ready' | 'unavailable' } | null>(null)
   const [courseBikeStationsState, setCourseBikeStationsState] = useState<{ routeId: string; stations: NearbyBikeStation[]; updatedAt: string | null; status: 'loading' | 'live' | 'unavailable' } | null>(null)
   const [roadConditions, setRoadConditions] = useState<{
-    key: string; signals: RouteCondition[]; grades: RouteCondition[]
-    signalsStatus: 'idle' | 'loading' | 'ready' | 'unavailable'
+    key: string; grades: RouteCondition[]
     gradesStatus: 'idle' | 'loading' | 'ready' | 'unavailable'
-  }>({ key: '', signals: [], grades: [], signalsStatus: 'idle', gradesStatus: 'idle' })
+  }>({ key: '', grades: [], gradesStatus: 'idle' })
   const [approachRoute, setApproachRoute] = useState<{ key: string; points: LonLat[]; estimated: boolean; loading: boolean; distanceMeters?: number } | null>(null)
   const [walkingRoute, setWalkingRoute] = useState<{ key: string; points: LonLat[]; estimated: boolean; loading: boolean; distanceMeters?: number } | null>(null)
   const [nearbyBikes, setNearbyBikes] = useState<{ key: string; stations: NearbyBikeStation[]; updatedAt: string | null; status: 'loading' | 'live' | 'unavailable' } | null>(null)
@@ -862,13 +870,10 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   const courseBikeStations = courseBikeStationsState?.routeId === route.id ? courseBikeStationsState.stations : []
   const activeRoadConditions = roadConditions.key === activePathKey ? roadConditions : null
 
-  const nearbySignals = useNearbySignals(discoveryCategory === 'signals', mapCenter)
-  // 신호등 자료 중 현재 지도 중심에서 500m 안의 점만 남긴다.
-  const routeSignals = useMemo(() => nearbySignals.places.filter(place => distanceMeters(mapCenter, place) <= MAP_NEARBY_RADIUS_METERS), [nearbySignals.places, mapCenter])
-  const routeGrades = activeRoadConditions?.grades ?? []
+  const routeGrades = activeRoadConditions?.grades ?? EMPTY_ROUTE_CONDITIONS
 
-  // 대여소·신호등·CCTV는 별도 자료를 사용한다. 음식점 같은 장소만 장소 검색으로 보낸다.
-  const placeCategory = discoveryCategory && !['signals', 'cctv'].includes(discoveryCategory) ? discoveryCategory as NearbyPlaceCategory : null
+  // 대여소와 CCTV는 별도 자료를 사용한다. 음식점 같은 장소만 장소 검색으로 보낸다.
+  const placeCategory: NearbyPlaceCategory | null = discoveryCategory === 'cctv' ? null : discoveryCategory
   const nearbyPlaces = useNearbyPlaces(placeCategory, mapCenter)
   const popupPlace = placePopupPoint ? nearbyPlaces.places.find(place => Math.abs(place.lng - placePopupPoint[0]) + Math.abs(place.lat - placePopupPoint[1]) < .0001) : null
   // 선택한 맛집 또는 카페를 지도 표시 형식으로 바꾼다. 다른 버튼이 선택되면 빈 목록을 보낸다.
@@ -883,7 +888,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   const showRidingRoute = (showCourse || hasDestination) && Boolean(routedPath?.length)
   const showRestaurants = discoveryCategory === 'food' || discoveryCategory === 'cafe'
   const showCctv = discoveryCategory === 'cctv'
-  const showRoadInfo = discoveryCategory === 'signals'
+  const showRoadInfo = mapLayers.roadInfo
   const showRiders = mapLayers.riders
   const showAmenities = discoveryCategory !== null && ['convenience', 'toilet', 'visit'].includes(discoveryCategory)
   // 대여소는 지도 기본 정보다. 맛집이나 CCTV를 선택해도 항상 함께 표시한다.
@@ -903,9 +908,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
       .filter(station => distanceMeters(mapCenter, station) <= MAP_NEARBY_RADIUS_METERS)
       .sort((first, second) => distanceMeters(mapCenter, first) - distanceMeters(mapCenter, second))
   }, [activeNearbyBikes, activeViewportBikes, courseBikeStations, mapCenter, mapNearbySnapshot])
-  const routeConditions = routeSignals
-  const signalCountLabel = !routedPath || activeRoadConditions?.signalsStatus === 'loading' ? '…'
-    : activeRoadConditions?.signalsStatus === 'ready' ? String(routeSignals.length) : '—'
+  const routeConditions = routeGrades
   const uphillCountLabel = !routedPath || activeRoadConditions?.gradesStatus === 'loading' ? '…'
     : activeRoadConditions?.gradesStatus === 'ready' ? String(routeGrades.filter(item => item.kind === 'uphill').length) : '—'
   const downhillCountLabel = !routedPath || activeRoadConditions?.gradesStatus === 'loading' ? '…'
@@ -1157,7 +1160,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
     }
   }
   const toggleMapLayer = (layer: MapLayerKey) => {
-    const category = layer === 'restaurants' ? 'food' : layer === 'cctv' ? 'cctv' : layer === 'roadInfo' ? 'signals' : null
+    const category = layer === 'restaurants' ? 'food' : layer === 'cctv' ? 'cctv' : null
     if (category) selectDiscoveryCategory(category)
     else setMapLayers(current => ({ ...current, [layer]: !current[layer] }))
   }
@@ -1217,12 +1220,8 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
     void fetchBikePaths(routeWaypoints, controller.signal).catch(async () => [await fetchBikePath(routeWaypoints, controller.signal)])
       .then(results => {
         if (controller.signal.aborted) return
-        setRouteOptions({ key: routeGuidanceKey, routes: results.map(route => ({ route, signalCount: null })) })
+        setRouteOptions({ key: routeGuidanceKey, routes: results.map(route => ({ route })) })
         setRouteGuidanceStatus('ready')
-        void Promise.allSettled(results.map(result => fetchRouteSignals(result.geometry, controller.signal))).then(signalResults => {
-          if (controller.signal.aborted) return
-          setRouteOptions({ key: routeGuidanceKey, routes: results.map((route, index) => ({ route, signalCount: signalResults[index].status === 'fulfilled' ? signalResults[index].value.length : null })) })
-        })
       })
       .catch(() => { if (!controller.signal.aborted) { setRouteOptions(null); setRouteGuidanceStatus('unavailable') } })
       .finally(() => window.clearTimeout(timeout))
@@ -1295,20 +1294,13 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   }, [bikeUseMode, route.id, routeDistance, routedPath])
   useEffect(() => {
     if (!routedPath || routedPath.length < 2) {
-      setRoadConditions({ key: activePathKey ?? '', signals: [], grades: [], signalsStatus: 'idle', gradesStatus: 'idle' })
+      setRoadConditions({ key: activePathKey ?? '', grades: [], gradesStatus: 'idle' })
       return
     }
-    const signalsController = new AbortController()
     const gradesController = new AbortController()
-    const signalsTimeout = window.setTimeout(() => signalsController.abort(), 11000)
     const gradesTimeout = window.setTimeout(() => gradesController.abort(), 9000)
     let active = true
-    setRoadConditions({ key: activePathKey ?? '', signals: [], grades: [], signalsStatus: 'loading', gradesStatus: 'loading' })
-    void fetchRouteSignals(routedPath, signalsController.signal).then(signals => {
-      if (active) setRoadConditions(current => current.key === activePathKey ? { ...current, signals, signalsStatus: 'ready' } : current)
-    }).catch(() => {
-      if (active) setRoadConditions(current => current.key === activePathKey ? { ...current, signalsStatus: 'unavailable' } : current)
-    }).finally(() => window.clearTimeout(signalsTimeout))
+    setRoadConditions({ key: activePathKey ?? '', grades: [], gradesStatus: 'loading' })
     void fetchRouteGrades(routedPath, gradesController.signal).then(grades => {
       if (active) setRoadConditions(current => current.key === activePathKey ? { ...current, grades, gradesStatus: 'ready' } : current)
     }).catch(() => {
@@ -1316,9 +1308,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
     }).finally(() => window.clearTimeout(gradesTimeout))
     return () => {
       active = false
-      window.clearTimeout(signalsTimeout)
       window.clearTimeout(gradesTimeout)
-      signalsController.abort()
       gradesController.abort()
     }
   }, [activePathKey, routedPath])
@@ -1505,13 +1495,13 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   const arrivalMarker = routeArrivalMarker(displayRoutePath, exactDestination)
   const arrivalConnector = routeArrivalConnector(displayRoutePath, exactDestination)
   const destinationIcon = useMemo(() => divIcon({ className: 'tour-leaflet-destination-icon', html: `<span class="tour-journey-pin tour-journey-pin--destination"><span>${siteText(locale, 'End', '도착')}</span></span>`, iconSize: [46, 54], iconAnchor: [23, 54] }), [locale])
-  const map = <MapContainer className={`tour-explorer-map${destinationPicking ? ' tour-explorer-map--destination-picking' : ''}`} center={points[0]} zoom={13} zoomControl={false} minZoom={8} maxZoom={18} scrollWheelZoom maxBoundsViscosity={1}>
+  const map = <MapContainer className={`tour-explorer-map${destinationPicking ? ' tour-explorer-map--destination-picking' : ''}`} center={points[0]} zoom={13} zoomControl={false} minZoom={8} maxZoom={18} scrollWheelZoom maxBoundsViscosity={.75}>
     <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' />
     <Polygon positions={SEOUL_MASK_LATLNG} pathOptions={{ stroke: false, fillColor: SEOUL_OUTSIDE_DIM_COLOR, fillOpacity: SEOUL_OUTSIDE_DIM_OPACITY, fillRule: 'evenodd' }} interactive={false} />
     <Polygon positions={SEOUL_BOUNDARY_LATLNG} pathOptions={{ stroke: false, fillColor: SEOUL_AREA_COLOR, fillOpacity: SEOUL_AREA_OPACITY }} interactive={false} />
     <Polyline positions={SEOUL_BOUNDARY_LATLNG} pathOptions={{ color: SEOUL_BOUNDARY_ACCENT_COLOR, weight: SEOUL_BOUNDARY_ACCENT_WIDTH, opacity: 1, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
     <Polyline positions={SEOUL_BOUNDARY_LATLNG} pathOptions={{ color: SEOUL_BOUNDARY_COLOR, weight: SEOUL_BOUNDARY_WIDTH, opacity: 1, dashArray: '10 7', lineCap: 'round', lineJoin: 'round' }} interactive={false} />
-    <FocusMap points={points} linePoints={linePoints} approachPoints={approachPoints} walkingPoints={walkingPoints} selectedStop={selectedStop} hasDestination={hasDestination} userLocation={userLocation} locationFocusRequest={locationFocusRequest} onLocationFocused={confirmLocationFocused} zoomRequest={zoomRequest} />
+    <FocusMap points={points} linePoints={linePoints} approachPoints={approachPoints} walkingPoints={walkingPoints} selectedStop={selectedStop} hasDestination={hasDestination} cameraKey={`${route.id}:${destinationKey}`} userLocation={userLocation} locationFocusRequest={locationFocusRequest} onLocationFocused={confirmLocationFocused} zoomRequest={zoomRequest} />
     <MapCenterReporter onChange={reportMapCenter} />
     <DestinationPickerMapEvents enabled={destinationPicking} onPick={chooseCustomDestination} />
     {showRidingRoute && <Polyline positions={linePoints} pathOptions={{ color: '#294c3a', weight: 9, opacity: .95 }} />}
@@ -1666,7 +1656,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
               <span className="tour-cctv-dot" aria-hidden="true" /><span>{text('CCTV near route', '경로 주변 CCTV')}</span>
               <small>{cctvData.loading ? '…' : cctvData.error ? '!' : cctvCameras.length.toLocaleString()}</small><i>{showCctv ? text('ON', '켜짐') : text('OFF', '꺼짐')}</i>
             </button>
-            <label><input type="checkbox" checked={showRoadInfo} onChange={() => toggleMapLayer('roadInfo')} /><span>{text('Signals & slopes', '신호등·오르막·내리막')}</span><small>{routeConditions.length || ''}</small></label>
+            <label><input type="checkbox" checked={showRoadInfo} onChange={() => toggleMapLayer('roadInfo')} /><span>{text('Uphill & downhill', '오르막·내리막')}</span><small>{routeConditions.length || ''}</small></label>
             <label><input type="checkbox" checked={showRiders} onChange={() => toggleMapLayer('riders')} /><span>{text('Cyclists', '경로 위 자전거 이용자')}</span></label>
           </div>
           <p className="tour-cctv-status" role="status">{cctvData.loading
@@ -1683,13 +1673,9 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
             : nearbyPlaces.status === 'error' ? text('Food search is temporarily unavailable.', '식당 검색을 잠시 사용할 수 없어요.')
               : text(`${nearbyPlaces.places.length} food places within 500 m.`, `주변 500m 식당 ${nearbyPlaces.places.length}곳을 표시합니다.`)}
         </p>}
-        <section className="tour-road-conditions" aria-live="polite" aria-label={text('Route terrain and traffic signals', '코스 경사와 신호등')}>
+        <section className="tour-road-conditions" aria-live="polite" aria-label={text('Route slopes', '코스 경사')}>
           <div className="tour-road-conditions-heading"><strong>{text('Along this route', '이 코스의 도로 정보')}</strong><span>{text('MAP DATA', '지도 자료')}</span></div>
           <div className="tour-road-conditions-grid">
-            <div className="tour-road-condition-card tour-road-condition-card--signal">
-              <span aria-hidden="true">🚦</span>
-              <div><small>{text('Signals', '신호등')}</small><strong>{signalCountLabel}</strong></div>
-            </div>
             <div className="tour-road-condition-card tour-road-condition-card--uphill">
               <span aria-hidden="true">↗</span>
               <div><small>{text('Uphill', '오르막')}</small><strong>{uphillCountLabel}</strong></div>
@@ -1701,15 +1687,14 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
           </div>
           <p className="tour-road-conditions-note">
             {!routedPath
-              ? text('Waiting for the bicycle route before checking signals and elevation.', '자전거 경로를 불러온 뒤 신호등과 고도 자료를 확인합니다.')
-              : activeRoadConditions?.signalsStatus === 'loading' || activeRoadConditions?.gradesStatus === 'loading'
-              ? text('Checking mapped crossings and elevation…', '지도 신호등과 고도 자료를 확인하고 있어요…')
-              : activeRoadConditions?.signalsStatus === 'unavailable' || activeRoadConditions?.gradesStatus === 'unavailable'
+              ? text('Waiting for the bicycle route before checking elevation.', '자전거 경로를 불러온 뒤 고도 자료를 확인합니다.')
+              : activeRoadConditions?.gradesStatus === 'loading'
+              ? text('Checking elevation…', '고도 자료를 확인하고 있어요…')
+              : activeRoadConditions?.gradesStatus === 'unavailable'
                 ? text('Some road data could not be reached. Markers appear only when source data is available.', '일부 도로 자료를 불러오지 못했어요. 자료를 받을 수 있을 때만 지도에 표시합니다.')
-                : text('Signals are map records, not live light states. Grade estimates use terrain elevation and may miss short slopes.', '신호등은 지도 기록이며 실시간 신호 상태가 아닙니다. 경사는 지형 고도 추정치라 짧은 언덕은 빠질 수 있어요.')}
+                : text('Grade estimates use terrain elevation and may miss short slopes.', '경사는 지형 고도 추정치라 짧은 언덕은 빠질 수 있어요.')}
           </p>
           <div className="tour-road-conditions-sources">
-            <a href="https://wiki.openstreetmap.org/wiki/Traffic_light" target="_blank" rel="noopener noreferrer">{text('Signal map data ↗', '신호등 지도 자료 ↗')}</a>
             <a href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noopener noreferrer">{text('Elevation source ↗', '고도 자료 출처 ↗')}</a>
           </div>
         </section>
@@ -1810,8 +1795,8 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
       <MapDiscoveryBar locale={locale} selected={discoveryCategory} onSelect={selectDiscoveryCategory} controls={destinationTools}
         showDirectionsToggle={hasDestination} directionsVisible={directionsPanelVisible} onToggleDirections={toggleDirectionsPanel}
         cctvLocationStatus={userLocation ? 'ready' : locating ? 'locating' : 'unavailable'}
-        status={discoveryCategory === 'signals' ? nearbySignals.status : discoveryCategory === 'cctv' ? (cctvData.loading ? 'loading' : cctvData.error ? 'error' : 'ready') : nearbyPlaces.status}
-        count={discoveryCategory === 'cctv' ? cctvCameras.length : discoveryCategory === 'signals' ? routeSignals.length : nearbyPlaces.places.length}
+        status={discoveryCategory === 'cctv' ? (cctvData.loading ? 'loading' : cctvData.error ? 'error' : 'ready') : nearbyPlaces.status}
+        count={discoveryCategory === 'cctv' ? cctvCameras.length : nearbyPlaces.places.length}
         places={nearbyPlaces.places} focusedPoint={placePopupAnchor ? null : focusedPlacePoint} onFocus={setFocusedPlacePoint} region={nearbyPlaces.region} />
       <div className={`tour-map-stage${view === 'city' || view === 'google' ? ` tour-map-stage--${mapWeather}` : ''}${destinationPicking ? ' tour-map-stage--destination-picking' : ''}${roadviewEnabled ? ' tour-map-stage--roadview' : ''}${activeMapTool ? ' tour-map-stage--tool-open' : ''}${customDestination ? ' tour-map-stage--custom-destination' : ''}${hasDestination && !directionsPanelVisible ? ' tour-map-stage--directions-hidden' : ''}`} onMouseLeave={() => hoverStop(null)}>
         {bikeUseMode === 'ttareungi' && rentalWidgetTarget && createPortal(<div className="tour-rental-guidance-stack">{rentalTimerOpen && <section id="tour-rental-timer-panel" className="tour-rental-header-widget" aria-label={text('Rental return reminder', '반납 시간 알림')}>

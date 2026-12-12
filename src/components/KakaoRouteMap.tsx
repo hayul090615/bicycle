@@ -146,6 +146,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
   const latestUserLocation = useRef(userLocation)
   latestUserLocation.current = userLocation
   const initialViewSetRef = useRef(false)
+  const mapMovedByUser = useRef(false)
   // useState는 화면에 필요한 값을 기억한다. set으로 시작하는 함수를 부르면 새 값으로 화면도 바뀐다.
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   // 같은 입력이면 전에 계산한 값을 다시 쓴다. 대괄호 안의 값이 바뀔 때만 새로 계산한다.
@@ -163,6 +164,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
     let disposed = false
     let timeout = 0
     let mapCreated = false
+    let removeMapListeners: (() => void) | undefined
     setStatus('loading')
     void loadKakaoMaps().then(api => {
       if (disposed || !host.current) return
@@ -215,7 +217,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
         strokeStyle: 'shortdash',
       })
       let correctingCenter = false
-      api.event.addListener(map, 'center_changed', () => {
+      const constrainCenter = () => {
         if (correctingCenter) return
         const center = readMapCenter(map)
         if (!center) return
@@ -224,12 +226,25 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
         if (location && (location.lat < 37.28 || location.lat > 37.84 || location.lng < 126.62 || location.lng > 127.34)) return
         const lat = Math.max(37.28, Math.min(37.84, centerLat))
         const lng = Math.max(126.62, Math.min(127.34, centerLng))
-        if (lat !== centerLat || lng !== centerLng) {
+        if (Math.abs(lat - centerLat) > 1e-6 || Math.abs(lng - centerLng) > 1e-6) {
           correctingCenter = true
           map.setCenter(new api.LatLng(lat, lng))
           window.setTimeout(() => { correctingCenter = false }, 0)
         }
-      })
+      }
+      const markMapMoved = () => { mapMovedByUser.current = true }
+      const onTouch = (event: TouchEvent) => { if (event.touches.length > 1) markMapMoved() }
+      const mapHost = host.current
+      api.event.addListener(map, 'idle', constrainCenter)
+      api.event.addListener(map, 'dragstart', markMapMoved)
+      mapHost.addEventListener('touchstart', onTouch, { passive: true })
+      mapHost.addEventListener('wheel', markMapMoved, { passive: true })
+      removeMapListeners = () => {
+        api.event.removeListener(map, 'idle', constrainCenter)
+        api.event.removeListener(map, 'dragstart', markMapMoved)
+        mapHost.removeEventListener('touchstart', onTouch)
+        mapHost.removeEventListener('wheel', markMapMoved)
+      }
       window.requestAnimationFrame(() => map.relayout())
       setStatus('ready')
     }).catch(error => {
@@ -256,6 +271,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
     return () => {
       disposed = true
       window.clearTimeout(timeout)
+      removeMapListeners?.()
       resizeObserver?.disconnect()
       routeOverlaysRef.current.forEach(overlay => overlay.setMap(null))
       arrivalConnectorOverlaysRef.current.forEach(overlay => overlay.setMap(null))
@@ -360,8 +376,14 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
         zIndex: selectedStop === index ? 10 : 5,
       }))
     })
+  }, [activeStopIndexes, elevationProfile, linePoints, locale, onHoverStop, onSelectStop, originStopIndex, points, route, safeRoutePath, selectedStop, showCourse, status, viaStopIndex])
 
-    if (roadviewSelectionRef.current.enabled) return
+  useEffect(() => { mapMovedByUser.current = false }, [customDestination?.lat, customDestination?.lng, hasDestination, route.id, selectedStop])
+
+  useEffect(() => {
+    const map = mapRef.current
+    const api = apiRef.current
+    if (!map || !api || status !== 'ready' || roadviewSelectionRef.current.enabled || mapMovedByUser.current) return
     if (!hasDestination && selectedStop === null) {
       if (!initialViewSetRef.current && !latestUserLocation.current) {
         const [[south, west], [north, east]] = SEOUL_BIKE_MAP_BOUNDS_LATLNG
@@ -413,7 +435,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
       map.setLevel(level, { animate: false })
       map.setCenter(new api.LatLng((south + north) / 2, (west + east) / 2))
     }
-  }, [activeStopIndexes, customDestination, elevationProfile, hasDestination, linePoints, locale, onHoverStop, onSelectStop, originStopIndex, points, route, safeAccessPath, safeRoutePath, safeWalkPath, selectedStop, showCourse, status, viaStopIndex])
+  }, [customDestination, hasDestination, linePoints, points, safeAccessPath, safeRoutePath, safeWalkPath, selectedStop, status])
 
   useEffect(() => {
     const map = mapRef.current
@@ -569,6 +591,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
   useEffect(() => {
     const map = mapRef.current
     if (!map || status !== 'ready' || !zoomRequest) return
+    mapMovedByUser.current = true
     const level = Math.max(1, Math.min(MAX_KAKAO_MAP_LEVEL, map.getLevel() - zoomRequest.delta))
     map.setLevel(level, { animate: false })
   }, [status, zoomRequest])

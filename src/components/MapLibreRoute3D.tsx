@@ -220,6 +220,7 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
   const destinationMarkerRef = useRef<MapLibreMarker | null>(null)
   const lastLocationFocusRequestRef = useRef(0)
   const initialViewSetRef = useRef(false)
+  const mapMovedByUser = useRef(false)
   const locationOutsideMap = userLocation !== null && !isWithinSeoulMapBounds(userLocation.lat, userLocation.lng)
   const latestUserLocation = useRef(userLocation)
   latestUserLocation.current = userLocation
@@ -270,7 +271,7 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
     })
     mapRef.current = map
     const updateBuildingShadows = () => {
-      if (!map.isStyleLoaded() || !map.getLayer('building-3d')) return
+      if (map.isMoving() || !map.isStyleLoaded() || !map.getLayer('building-3d')) return
       const source = map.getSource('tour-building-shadows') as GeoJSONSource | undefined
       if (!source) return
       const features = is3DView && !nightSkyRef.current && sunElevationRef.current > 0
@@ -285,7 +286,7 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
     }
     updateBuildingShadowsRef.current = updateBuildingShadows
     map.on('idle', updateBuildingShadows)
-    map.on('moveend', updateBuildingShadows)
+    map.on('movestart', event => { if (event.originalEvent) mapMovedByUser.current = true })
     // 지도를 옮긴 뒤 새 중심을 전달한다. 주변 500m 장소도 이 위치에서 다시 찾는다.
     const reportCenter = () => {
       if (disposed || failed) return
@@ -477,7 +478,6 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
       window.clearTimeout(timeout)
       window.clearTimeout(shadowUpdateTimeout)
       map.off('idle', updateBuildingShadows)
-      map.off('moveend', updateBuildingShadows)
       updateBuildingShadowsRef.current = () => {}
       markersRef.current.forEach(marker => marker.remove())
       markersRef.current = []
@@ -857,12 +857,15 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
     map.setPaintProperty('tour-route-line', 'line-gradient', ['interpolate', ['linear'], ['line-progress'], ...stops.flat()] as ExpressionSpecification)
   }, [elevationProfile, status])
 
+  useEffect(() => { mapMovedByUser.current = false }, [customDestination?.lat, customDestination?.lng, hasDestination, route.id, selectedStop])
+
   useEffect(() => {
     const map = mapRef.current
     if (!map || status !== 'ready') return
     markersRef.current.forEach((marker, index) => {
       marker.getElement().classList.toggle('is-selected', selectedStop === index)
     })
+    if (mapMovedByUser.current) return
     if (!hasDestination && selectedStop === null) {
       if (!initialViewSetRef.current && !latestUserLocation.current) {
         const bounds = new maplibregl.LngLatBounds(SEOUL_BIKE_MAP_BOUNDS_LONLAT)
@@ -910,6 +913,7 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
   useEffect(() => {
     const map = mapRef.current
     if (!map || status !== 'ready' || !zoomRequest) return
+    mapMovedByUser.current = true
     map.stop().zoomTo(map.getZoom() + zoomRequest.delta, { duration: 0 })
   }, [status, zoomRequest])
 

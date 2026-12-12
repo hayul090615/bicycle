@@ -1,0 +1,58 @@
+.mobile-ride {
+  --ride-ink: #173b35;
+  --ride-surface: #fffdf4;
+  --ride-border: #c8dbce;
+  min-height: 100dvh;
+  padding: max(.75rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  color: var(--ride-ink);
+  background: linear-gradient(#ebf5e9, #d3e9df);
+}
+.mobile-ride--dark {
+  --ride-ink: #eff4ed;
+  --ride-surface: #213b35;
+  --ride-border: #466059;
+  background: linear-gradient(#142923, #101f20);
+}
+.mobile-ride-shell { width: min(100%, 560px); margin-inline: auto; }
+.mobile-ride-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .7rem; }
+.mobile-ride-header h1 { margin: 0; font-size: clamp(1.35rem, 5vw, 2.1rem); letter-spacing: -.05em; }
+.mobile-ride button { min-height: 44px; color: var(--ride-ink); font: inherit; font-weight: 750; cursor: pointer; touch-action: manipulation; }
+.mobile-ride-return, .mobile-ride-controls button { padding: .45rem .75rem; border: 1px solid var(--ride-border); border-radius: .8rem; background: var(--ride-surface); }
+.mobile-ride-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin: 0 0 .7rem; }
+.mobile-ride-stats div { display: grid; gap: .2rem; min-width: 0; padding: .42rem .2rem; border: 1px solid var(--ride-border); border-radius: .8rem; background: var(--ride-surface); text-align: center; }
+.mobile-ride-stats dt { font-size: .72rem; }
+.mobile-ride-stats dd { margin: 0; font-size: 1.2rem; font-weight: 850; font-variant-numeric: tabular-nums; }
+.mobile-ride-stats dd span { font-size: .69rem; }
+.mobile-ride-board {
+  position: relative;
+  height: clamp(235px, 54svh, 490px);
+  overflow: hidden;
+  border: 2px solid #4b786f;
+  border-radius: 1.05rem;
+  background: linear-gradient(90deg, #387568 0%, #588674 11%, #579ba7 89%, #367586 100%);
+  box-shadow: 0 8px 24px #132c2d36;
+  isolation: isolate;
+  user-select: none;
+}
+.mobile-ride-road, .mobile-ride-lanes { position: absolute; inset: 0 9%; }
+.mobile-ride-road { overflow: hidden; border-inline: 3px solid #f1dfac; background: #34474c; }
+.mobile-ride-lane-divider { position: absolute; top: 0; bottom: 0; left: 33.33%; width: 2px; background: repeating-linear-gradient(180deg, #eff0ceaa 0 15px, transparent 15px 35px); }
+.mobile-ride-lane-divider:nth-child(2) { left: 66.66%; }
+.mobile-ride-row { position: absolute; inset: 0; }
+.mobile-ride-coin, .mobile-ride-cone, .mobile-ride-bike { position: absolute; transform: translate(-50%, -50%); }
+.mobile-ride-coin, .mobile-ride-cone { top: 0; }
+.mobile-ride-coin { display: grid; place-items: center; width: 31px; height: 31px; border: 2px solid #fff1ac; border-radius: 50%; color: #64380e; background: #ffcd55; box-shadow: 0 2px 7px #0005; font-size: 1.04rem; }
+.mobile-ride-cone { width: 32px; height: 33px; clip-path: polygon(43% 0, 57% 0, 80% 75%, 100% 75%, 100% 100%, 0 100%, 0 75%, 20% 75%); background: linear-gradient(#ff8c4c 0 40%, #fff3dd 40% 61%, #e95832 61%); }
+.mobile-ride-bike { top: 82%; width: clamp(45px, 12vw, 58px); filter: drop-shadow(0 3px 5px #14242099); transition: left .1s ease-out; }
+.mobile-ride-lanes { display: grid; grid-template-columns: repeat(3, 1fr); }
+.mobile-ride-lanes button { padding: 0; border: 0; background: transparent; }
+.mobile-ride-lanes button:focus-visible { outline: 2px solid #f7df89; outline-offset: -4px; }
+.mobile-ride-message { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .75rem; padding: 1rem; color: #fff; background: #102a28cc; text-align: center; }
+.mobile-ride-message strong { font-size: 1.25rem; }
+.mobile-ride-message p { max-width: 245px; margin: 0; font-size: .89rem; line-height: 1.55; }
+.mobile-ride button.mobile-ride-primary { min-height: 48px; padding: .65rem 1.1rem; border: 0; border-radius: .8rem; color: #213222; background: #e5f4a7; }
+.mobile-ride-controls { display: grid; grid-template-columns: 1fr minmax(88px, .75fr) 1fr; gap: .5rem; margin-top: .7rem; }
+.mobile-ride-controls button { min-height: 48px; }
+.mobile-ride-controls button:first-child, .mobile-ride-controls button:last-child { font-size: 1.3rem; }
+.mobile-ride button:disabled { opacity: .55; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .mobile-ride-bike { transition: none; } }

@@ -18,7 +18,7 @@ const seasonNames: Record<TourSeason, [string, string]> = {
   spring: ['Spring', '봄'], summer: ['Summer', '여름'], autumn: ['Autumn', '가을'], winter: ['Winter', '겨울'],
 }
 
-export function TouristGuide({ onBack, darkMode, onToggleTheme }: { onBack: () => void; darkMode: boolean; onToggleTheme: () => void }) {
+export function TouristGuide({ onBack, onOpenRide, darkMode, onToggleTheme }: { onBack: () => void; onOpenRide: () => void; darkMode: boolean; onToggleTheme: () => void }) {
   // useState는 화면에 필요한 값을 기억한다. set으로 시작하는 함수를 부르면 새 값으로 화면도 바뀐다.
   const [locale, setLocale] = useState<Locale>(initialSiteLocale)
   const [seoulClock, setSeoulClock] = useState(nowInSeoul)
@@ -154,6 +154,7 @@ export function TouristGuide({ onBack, darkMode, onToggleTheme }: { onBack: () =
           <button type="button" className="tour-back" aria-label={textFor(locale, 'Open the typing game', '타자 게임 열기')} onClick={onBack}><span className="tour-action-label">{textFor(locale, 'Typing game', '타자 게임')}</span><span className="tour-action-arrow" aria-hidden="true">↗</span></button>
           <div className="tour-rental-widget-slot" ref={setRentalWidgetTarget} />
         </div>
+        <button type="button" className="tour-back tour-ride-game-action" onClick={onOpenRide}><span className="tour-action-label">{textFor(locale, 'Mini game', '모바일 게임')}</span></button>
       </div>
     </header>
     <div className="tour-content">

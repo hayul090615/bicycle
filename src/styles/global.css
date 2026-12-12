@@ -1901,7 +1901,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #73e0bd; outline-
 .tour-road-conditions-heading { display: flex; align-items: center; justify-content: space-between; gap: .35rem; }
 .tour-road-conditions-heading strong { color: #35493c; font-size: .69rem; }
 .tour-road-conditions-heading > span { color: #788675; font-size: .48rem; font-weight: 850; letter-spacing: .1em; }
-.tour-road-conditions-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .28rem; }
+.tour-road-conditions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .28rem; }
 .tour-road-condition-card { min-width: 0; min-height: 48px; display: flex; align-items: center; gap: .32rem; padding: .33rem; border: 1px solid #e1e5d9; border-radius: 4px; background: #fff; }
 .tour-road-condition-card > span { flex: 0 0 auto; font-size: .95rem; font-weight: 900; }
 .tour-road-condition-card > div { min-width: 0; display: grid; gap: .12rem; }
@@ -4380,4 +4380,34 @@ button:focus-visible, input:focus-visible { outline: 3px solid #73e0bd; outline-
 }
 @media (max-width: 420px) {
   .tour-screen .tour-header-actions { grid-template-columns: 30px max-content 60px 70px; }
+}
+
+.tour-screen .tour-place-search { flex: 0 1 232px; min-width: 0; width: min(100%, 232px); margin-inline-start: auto; }
+.tour-screen .tour-header-actions { display: grid; grid-template-columns: 5.4rem max-content repeat(3, 100px); }
+.tour-screen .tour-header-actions > .tour-ride-game-action { width: 100%; min-width: 0; height: 50px; }
+
+@media (min-width: 701px) and (max-width: 900px) {
+  .tour-screen .tour-topbar { flex-wrap: nowrap; gap: .55rem; }
+  .tour-screen .tour-brand { min-width: 0; }
+  .tour-screen .tour-brand small { display: none; }
+  .tour-screen .tour-place-search { order: 0; flex-basis: 180px; }
+  .tour-screen .tour-header-actions { grid-template-columns: 52px max-content repeat(3, 72px); }
+  .tour-screen .tour-header-actions .tour-timer-toggle,
+  .tour-screen .tour-header-actions .tour-typing-action { width: 100%; min-width: 0; }
+}
+
+@media (max-width: 700px) {
+  .tour-screen .tour-topbar { grid-template-rows: minmax(40px, auto) minmax(40px, auto); }
+  .tour-screen .tour-place-search { grid-column: 2; grid-row: 1; justify-self: end; width: clamp(145px, 46vw, 214px); }
+  .tour-screen .tour-place-search > div:first-of-type { height: 38px; gap: .2rem; padding: 0 .18rem 0 .65rem; }
+  .tour-screen .tour-place-search-icon { display: none; }
+  .tour-screen .tour-place-search input { font-size: 1rem; }
+  .tour-screen .tour-place-search button[type='submit'] { flex-basis: 34px; min-width: 34px; width: 34px; height: 34px; }
+  .tour-screen .tour-header-actions { grid-column: 1 / -1; grid-row: 2; grid-template-columns: 34px max-content repeat(3, minmax(0, 1fr)); width: 100%; gap: .25rem; }
+  .tour-screen .tour-header-actions .tour-typing-action { width: 100%; min-width: 0; height: 40px; }
+  .tour-screen .tour-header-actions > button,
+  .tour-screen .tour-header-actions .tour-typing-action > .tour-back,
+  .tour-screen .tour-header-actions .tour-language-picker > .tour-language-button { height: 40px; min-height: 40px; }
+  .tour-map-stage :is(.kakao-route-host, .leaflet-container, .maplibregl-canvas-container) { touch-action: none; }
+  .tour-discovery-toolbar { touch-action: pan-x; -webkit-overflow-scrolling: touch; }
 }

@@ -19,14 +19,16 @@ import { SEOUL_BOUNDARY } from './data/seoulBoundary'
 import { savedSiteLocale } from './services/siteLocale'
 import { registerSiteVisit } from './services/siteVisits'
 import { GameGuide } from './components/GameGuide'
+import { MobileRideGame } from './components/MobileRideGame'
 
-type AppScreen = 'select' | 'text' | 'game' | 'result' | 'tour' | AuthPageKind
+type AppScreen = 'select' | 'text' | 'game' | 'result' | 'tour' | 'ride' | AuthPageKind
 /** URL에 지정된 화면을 읽어 최초 진입 화면을 결정한다. */
 function screenFromUrl(): AppScreen {
   const params = new URLSearchParams(window.location.search)
   const page = params.get('page')
   if (page === 'login' || page === 'signup') return page
   if (page === 'typing') return 'select'
+  if (page === 'ride') return 'ride'
   if (page === 'learn') return 'game'
   return 'tour'
 }
@@ -210,6 +212,12 @@ export default function App() {
     window.history.replaceState(null, '', url)
     setScreen('tour')
   }
+  const openMobileRide = () => {
+    const url = new URL(window.location.href)
+    url.searchParams.set('page', 'ride')
+    window.history.pushState(null, '', url)
+    setScreen('ride')
+  }
   const openAuth = (kind: AuthPageKind) => {
     const url = new URL(window.location.href)
     url.searchParams.delete('lang')
@@ -231,7 +239,8 @@ export default function App() {
   if (screen === 'game' && activeCourse) screenContent = <GameScreen key={runKey} course={activeCourse} playedStationIds={selected ? (playedStations[selected] ?? []) : []} onHome={goHome} onResult={handleResult} lightMode={lightMode} onToggleTheme={toggleTheme} />
   else if (screen === 'result' && activeCourse && result) screenContent = <GameResult district={activeCourse.district} result={result} highScore={highScore}
     totalStations={activeCourse.stations.length} leaderboard={leaderboard} currentRankingId={currentRankingId} onRetry={startGame} onHome={goHome} />
-  else if (screen === 'tour') screenContent = <TouristGuide onBack={goHome} darkMode={!lightMode} onToggleTheme={toggleTheme} />
+  else if (screen === 'tour') screenContent = <TouristGuide onBack={goHome} onOpenRide={openMobileRide} darkMode={!lightMode} onToggleTheme={toggleTheme} />
+  else if (screen === 'ride') screenContent = <MobileRideGame onReturn={openTours} darkMode={!lightMode} />
   else if (screen === 'login' || screen === 'signup') screenContent = <AuthPage key={screen} kind={screen} onHome={goHome} onNavigate={openAuth} />
   else if (screen === 'text') screenContent = <TextPractice district={selected} onDistrictChange={setSelected} onBack={goHome} />
   else screenContent = <DistrictSelector selected={selected} onSelect={startDistrictGame} onStart={startGame} onOpenTours={openTours}

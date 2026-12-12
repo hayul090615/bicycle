@@ -3,14 +3,13 @@ import type { SiteLocale } from '../services/siteLocale'
 /** 대여소는 기본으로 표시하고, 이 버튼 줄에서는 추가로 볼 한 종류를 고른다. */
 import type { NearbyPlace, NearbyPlaceCategory } from '../services/nearbyPlaces'
 import type { ReactNode } from 'react'
-export type DiscoveryCategory = NearbyPlaceCategory | 'signals' | 'cctv'
+export type DiscoveryCategory = NearbyPlaceCategory | 'cctv'
 const OPTIONS: Array<{ id: DiscoveryCategory; ko: string; en: string; icon: string }> = [
   { id: 'food', ko: '식당', en: 'Restaurants', icon: '🍴' },
   { id: 'cafe', ko: '카페', en: 'Cafés', icon: '☕' },
   { id: 'convenience', ko: '편의점', en: 'Shops', icon: '🏪' },
   { id: 'toilet', ko: '화장실', en: 'Toilets', icon: '🚻' },
   { id: 'visit', ko: '명소', en: 'Sights', icon: '📍' },
-  { id: 'signals', ko: '신호등', en: 'Signals', icon: '🚦' },
   { id: 'cctv', ko: 'CCTV', en: 'CCTV', icon: '◉' },
 ]
 export function MapDiscoveryBar({ locale, selected, onSelect, status, count, places, focusedPoint, onFocus, region, cctvLocationStatus, showDirectionsToggle, directionsVisible, onToggleDirections, controls }: {
@@ -45,12 +44,7 @@ export function MapDiscoveryBar({ locale, selected, onSelect, status, count, pla
             : count === 0 ? (siteText(locale, 'No registered CCTV within 20 m of your location.', '내 위치 20m 안에 등록된 CCTV가 없어요.'))
               : siteText(locale, `Within 20 m of you · ${count} CCTV locations`, `내 주변 20m · CCTV ${count}곳`)}</span>
     </div>}
-    {selected === 'signals' && <div className="tour-discovery-note" role="status"><span>
-      {status === 'loading' ? (siteText(locale, 'Finding signals within 500 m…', '주변 500m 신호등을 찾는 중…'))
-        : status === 'error' ? (siteText(locale, 'Signals could not be loaded. Please try again.', '신호등 자료를 불러오지 못했어요. 다시 눌러 주세요.'))
-          : siteText(locale, `Within 500 m · ${count} signals`, `주변 500m · 신호등 ${count}곳`)}
-    </span></div>}
-    {selected && selected !== 'signals' && selected !== 'cctv' && <div className="tour-discovery-note" role="status">
+    {selected && selected !== 'cctv' && <div className="tour-discovery-note" role="status">
       <span>{status === 'loading' ? (siteText(locale, 'Finding places within 500 m…', '주변 500m 장소를 찾는 중…'))
         : status === 'error' ? (siteText(locale, 'Places are temporarily unavailable.', '장소 검색을 잠시 사용할 수 없어요.'))
           : siteText(locale, `Within 500 m · ${count} places`, `주변 500m · ${count}곳`)}</span>
