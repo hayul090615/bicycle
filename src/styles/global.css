@@ -4386,6 +4386,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid #73e0bd; outline-
 .tour-screen .tour-header-actions { display: grid; grid-template-columns: 5.4rem max-content repeat(3, 100px); }
 .tour-screen .tour-header-actions > .tour-ride-game-action { width: 100%; min-width: 0; height: 50px; }
 
+@media (min-width: 1060px) {
+  .tour-screen .tour-header-actions { margin-inline-start: auto; }
+  .tour-screen .tour-place-search { order: 2; flex: 0 1 clamp(232px, 19vw, 340px); width: clamp(232px, 19vw, 340px); margin-inline-start: 0; }
+}
+
 @media (min-width: 701px) and (max-width: 900px) {
   .tour-screen .tour-topbar { flex-wrap: nowrap; gap: .55rem; }
   .tour-screen .tour-brand { min-width: 0; }

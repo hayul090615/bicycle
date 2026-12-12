@@ -98,7 +98,7 @@ export function MobileRideGame({ onReturn, darkMode }: { onReturn: () => void; d
     <div className="mobile-ride-shell">
       <header className="mobile-ride-header">
         <h1>{text('Han River ride', '한강 라이딩')}</h1>
-        <button type="button" className="mobile-ride-return" onClick={onReturn}>{text('Back to map', '지도로')}</button>
+        <button type="button" className="mobile-ride-return" onClick={onReturn}>{text('Game list', '게임 목록')}</button>
       </header>
       <dl className="mobile-ride-stats">
         <div><dt>{text('Coins', '코인')}</dt><dd>{ride.score}</dd></div>
