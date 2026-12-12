@@ -1142,20 +1142,21 @@ button:focus-visible, input:focus-visible { outline: 3px solid #73e0bd; outline-
 .auth-scenery .seoul-ride-illustration { position: absolute; bottom: -2%; left: 50%; width: max(1300px, 115%); max-width: 2100px; transform: translateX(-50%); opacity: .65; }
 .auth-topbar { position: relative; min-height: 76px; padding: .8rem max(4vw, calc((100vw - 1180px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #d9e6dc; background: #ffffffde; backdrop-filter: blur(12px); }
 .auth-brand { padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
-.auth-card { position: relative; width: min(460px, 92vw); margin: clamp(1.5rem, 5vh, 3rem) auto 0; padding: clamp(1.3rem, 4vw, 2.4rem); border: 1px solid #ffffff; border-radius: 24px; background: #fffffff5; box-shadow: 0 24px 70px rgba(34,77,57,.12), 0 2px 8px rgba(34,77,57,.04); }
+.auth-card { position: relative; width: min(560px, calc(100% - 1.25rem)); margin: clamp(1.5rem, 5vh, 3rem) auto 0; padding: clamp(1.2rem, 4vw, 2.5rem); border: 1px solid #ffffff; border-radius: 24px; background: #fffffff5; box-shadow: 0 24px 70px rgba(34,77,57,.12), 0 2px 8px rgba(34,77,57,.04); }
 .auth-icon { width: 52px; height: 52px; margin-bottom: 1.5rem; display: grid; place-items: center; border-radius: 16px; background: var(--green-soft); font-size: 1.65rem; }
 .auth-card .eyebrow { font-size: .65rem; }
-.auth-card h1 { margin: .45rem 0 .6rem; font-size: 1.85rem; letter-spacing: -.05em; }
-.auth-description { margin: 0 0 1.6rem; color: var(--muted); font-size: .84rem; line-height: 1.7; }
+.auth-card h1 { margin: .45rem 0 .6rem; font-size: clamp(2.2rem, 5vw, 2.7rem); letter-spacing: -.05em; }
+.auth-description { margin: 0 0 1.6rem; color: var(--muted); font-size: .95rem; line-height: 1.7; }
 .auth-form fieldset { min-width: 0; margin: 0; padding: 0; display: grid; gap: 1.05rem; border: 0; }
-.auth-form label { display: grid; gap: .45rem; font-size: .8rem; font-weight: 700; }
-.auth-form input { min-width: 0; width: 100%; padding: .8rem .9rem; border: 1px solid #cddfd3; border-radius: 10px; background: #fbfdfc; font-size: .87rem; }
+.auth-form label { display: grid; gap: .45rem; font-size: .95rem; font-weight: 700; }
+.auth-form input { min-width: 0; width: 100%; min-height: 52px; padding: .8rem .95rem; border: 1px solid #cddfd3; border-radius: 10px; background: #fbfdfc; font-size: 1rem; }
 .auth-form input::placeholder { color: #81938b; font-weight: 400; }
 .auth-form .button { margin-top: .4rem; }
+.auth-form .button, .auth-success .button { min-height: 54px; font-size: 1.08rem; }
 .auth-form :disabled { cursor: not-allowed; }
 .auth-form button:disabled { opacity: .55; transform: none; box-shadow: none; }
-.auth-switch { margin: 1.4rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; text-align: center; }
-.auth-switch button { padding: .3rem; border: 0; color: var(--green-dark); background: transparent; font-weight: 800; cursor: pointer; }
+.auth-switch { margin: 1.4rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; text-align: center; }
+.auth-switch button { min-height: 44px; padding: .45rem .6rem; border: 0; color: var(--green-dark); background: transparent; font-size: 1rem; font-weight: 800; cursor: pointer; }
 .auth-notice, .auth-error { padding: .8rem; border-radius: 10px; font-size: .78rem; line-height: 1.7; }
 .auth-notice { margin-bottom: 1.3rem; color: #735523; background: #fff6e4; }
 .auth-error { margin: 0; color: #a23636; background: #fff0f0; }
@@ -4141,6 +4142,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #73e0bd; outline-
   font-weight: 750;
 }
 .typing-account-actions:has(.typing-account-email) button { border-color: #f1d1ce; color: #c7433b; background: #fff3f2; }
+.typing-account-actions:not(:has(.typing-account-email)) > button { min-height: 44px; padding: .45rem .9rem; font-size: .92rem; }
 .typing-account-actions button:hover { border-color: #aebbc4; }
 .tour-screen .tour-header-actions .tour-theme-button,
 .tour-screen .tour-header-actions .tour-language-button,
@@ -4262,6 +4264,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #73e0bd; outline-
 @media (max-width: 700px) {
   .typing-main-nav > button, .typing-main-nav > a { min-height: 32px; padding: .32rem .62rem; font-size: .68rem; }
   .typing-account-actions button { min-height: 30px; padding: .3rem .55rem; font-size: .58rem; }
+  .typing-account-actions:not(:has(.typing-account-email)) > button { padding-inline: .45rem; font-size: .82rem; }
   .tour-screen .tour-header-actions .tour-theme-button,
   .tour-screen .tour-header-actions .tour-language-button,
   .tour-screen .tour-header-actions .tour-timer-toggle,
