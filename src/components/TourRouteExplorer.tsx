@@ -46,7 +46,9 @@ const EMPTY_ROUTE_ELEVATION: RouteElevationPoint[] = []
 const EMPTY_ROUTE_RESTAURANTS: RouteRestaurant[] = []
 type Coordinates = { lat: number; lng: number; heading?: number; accuracy?: number; timestamp?: number }
 type LocationRequest = { chooseNearest: boolean; focusOnSuccess: boolean }
-type LocationError = 'denied' | 'unavailable' | 'timeout'
+type LocationError = 'denied' | 'unavailable' | 'timeout' | 'insecure'
+const PRECISE_LOCATION_OPTIONS: PositionOptions = { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 }
+const APPROXIMATE_LOCATION_METERS = 100
 type BikeUseMode = 'ttareungi' | 'personal'
 type RotationRequest = { direction: 'left' | 'right' | 'up' | 'down'; serial: number }
 type MapLayerKey = 'course' | 'restaurants' | 'cctv' | 'roadInfo' | 'riders' | 'amenities'
@@ -588,6 +590,8 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   const [rotationRequest, setRotationRequest] = useState<RotationRequest | null>(null)
   const [zoomRequest, setZoomRequest] = useState<MapZoomRequest | null>(null)
   const pendingLocationRequestRef = useRef<LocationRequest | null>(null)
+  const locationFocusTargetRef = useRef<Coordinates | null>(null)
+  const actualMapCenterRef = useRef<Coordinates>(SEOUL_REFERENCE)
   const previousLocationRef = useRef<Coordinates | null>(null)
   const previousLocationTimeRef = useRef(0)
   const distanceSinceMovementTickRef = useRef(0)
@@ -645,6 +649,18 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
     setPlacePopupAnchor(anchor ?? null)
   }, [])
   const closePlacePopup = useCallback(() => { setPlacePopupAnchor(null); setFocusedPlacePoint(null) }, [])
+  const focusLocation = useCallback((location: Coordinates) => {
+    locationFocusTargetRef.current = location
+    setLocationFocusRequest(serial => serial + 1)
+  }, [])
+  const clearDeniedLocation = useCallback(() => {
+    previousLocationRef.current = null
+    previousLocationTimeRef.current = 0
+    locationFocusTargetRef.current = null
+    setLocationError('denied')
+    setTrackingLocation(false)
+    setUserLocation(null)
+  }, [])
   const publishLocation = useCallback((position: GeolocationPosition) => {
     const latitude = position.coords.latitude
     const longitude = position.coords.longitude
@@ -673,6 +689,15 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
     previousLocationRef.current = location
     previousLocationTimeRef.current = position.timestamp
     setUserLocation(location)
+    const focusTarget = locationFocusTargetRef.current
+    if (focusTarget?.accuracy !== undefined && focusTarget.timestamp !== undefined && accuracy !== undefined
+      && focusTarget.accuracy > APPROXIMATE_LOCATION_METERS && accuracy <= focusTarget.accuracy / 2) {
+      locationFocusTargetRef.current = null
+      // 처음 위치가 부정확했다면 사용자가 지도를 옮기기 전에 개선된 위치를 한 번 다시 표시한다.
+      if (position.timestamp - focusTarget.timestamp <= 30_000 && distanceMeters(actualMapCenterRef.current, focusTarget) < 80) {
+        focusLocation(location)
+      }
+    }
     if (moved > 0) {
       distanceSinceMovementTickRef.current += moved
       if (distanceSinceMovementTickRef.current >= 35) {
@@ -682,7 +707,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
     }
     setLocationError(null)
     return true
-  }, [])
+  }, [focusLocation])
   const selectedStop = selection?.routeId === route.id ? selection.index : null
   const hoveredStop = hover?.routeId === route.id ? hover.index : null
   const destinationIndex = selectedStop ?? route.stops.length - 1
@@ -701,6 +726,7 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   const mapCenterKey = `${mapCenter.lat.toFixed(5)}:${mapCenter.lng.toFixed(5)}`
   const reportMapCenter = useCallback((center: Coordinates) => {
     if (!Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return
+    actualMapCenterRef.current = center
     const nextKey = `${center.lat.toFixed(5)}:${center.lng.toFixed(5)}`
     setMapCenter(current => `${current.lat.toFixed(5)}:${current.lng.toFixed(5)}` === nextKey ? current : center)
   }, [])
@@ -956,6 +982,11 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   const visibleRoutes = durationRoutes.filter(candidate => `${candidate.title} ${candidate.titleKo} ${candidate.area} ${candidate.areaKo}`
     .toLocaleLowerCase().includes(routeSearch.trim().toLocaleLowerCase()))
   const locateNearestRoute = (chooseNearest = true, focusOnSuccess = false) => {
+    if (!window.isSecureContext) {
+      setLocationError('insecure')
+      if (focusOnSuccess) finishInitialMapSequence(1_800)
+      return
+    }
     if (!navigator.geolocation) {
       setLocationError('unavailable')
       if (focusOnSuccess) finishInitialMapSequence(1_800)
@@ -976,14 +1007,13 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
       setLocating(false)
       if (!request) return
       if (!location) {
-        setLocationError(error ?? 'unavailable')
+        if (error === 'denied') clearDeniedLocation()
+        else setLocationError(error ?? 'unavailable')
         if (request.focusOnSuccess) finishInitialMapSequence(1_800)
         return
       }
       setTrackingLocation(true)
-      if (request.focusOnSuccess) {
-        setLocationFocusRequest(serial => serial + 1)
-      }
+      if (request.focusOnSuccess) focusLocation(location)
       let closest: { route: TouristRoute; distance: number } | null = null
       for (const candidate of routes) {
         candidate.stops.forEach(stop => {
@@ -1002,25 +1032,22 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
     }
     const receivePosition = (position: GeolocationPosition) => complete(publishLocation(position) ? previousLocationRef.current : null)
     const fail = (error: GeolocationPositionError) => complete(null, error.code === 1 ? 'denied' : error.code === 3 ? 'timeout' : 'unavailable')
-    navigator.geolocation.getCurrentPosition(receivePosition, error => {
-      if (error.code === 1) { fail(error); return }
-      navigator.geolocation.getCurrentPosition(receivePosition, fail, { enableHighAccuracy: true, timeout: 12_000, maximumAge: 30_000 })
-    }, { enableHighAccuracy: false, timeout: 5_000, maximumAge: 30_000 })
+    navigator.geolocation.getCurrentPosition(receivePosition, fail, PRECISE_LOCATION_OPTIONS)
   }
   const showCurrentLocation = () => {
     setActiveMapTool(null)
     setLocationFeedbackRequested(true)
     closeRoadview()
-    if (userLocation?.timestamp !== undefined && Date.now() - userLocation.timestamp <= 30_000) {
-      setLocationError(null)
-      setLocationFocusRequest(serial => serial + 1)
-    } else locateNearestRoute(false, true)
+    locateNearestRoute(false, true)
   }
   const locationFeedback = locationError === 'denied'
     ? text('Allow location access in your browser, then try again.', '브라우저에서 이 사이트의 위치 권한을 허용한 뒤 다시 눌러 주세요.')
-    : locationError === 'timeout' ? text('Location timed out. Please try again.', '위치를 찾는 시간이 초과됐어요. 다시 시도해 주세요.')
-      : locationError === 'unavailable' ? text('Location is unavailable. Check your device’s location settings.', '현재 위치를 확인할 수 없어요. 기기의 위치 설정을 확인해 주세요.')
-        : null
+    : locationError === 'insecure' ? text('Open the HTTPS site to use your device location.', '내 위치를 사용하려면 HTTPS 주소로 사이트를 열어 주세요.')
+      : locationError === 'timeout' ? text('Location timed out. Please try again.', '위치를 찾는 시간이 초과됐어요. 다시 시도해 주세요.')
+        : locationError === 'unavailable' ? text('Location is unavailable. Check your device’s location settings.', '현재 위치를 확인할 수 없어요. 기기의 위치 설정을 확인해 주세요.')
+          : null
+  const locationAccuracy = userLocation?.accuracy === undefined ? null : distanceLabel(userLocation.accuracy)
+  const approximateLocation = userLocation?.accuracy !== undefined && userLocation.accuracy > APPROXIMATE_LOCATION_METERS
   useEffect(() => {
     if (initialLocationRequestedRef.current) return
     initialLocationRequestedRef.current = true
@@ -1154,15 +1181,10 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
   useEffect(() => {
     if (!trackingLocation || !navigator.geolocation) return
     const watchId = navigator.geolocation.watchPosition(publishLocation, error => {
-      if (error.code !== 1) return
-      previousLocationRef.current = null
-      previousLocationTimeRef.current = 0
-      setLocationError('denied')
-      setTrackingLocation(false)
-      setUserLocation(null)
-    }, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 })
+      if (error.code === 1) clearDeniedLocation()
+    }, PRECISE_LOCATION_OPTIONS)
     return () => navigator.geolocation.clearWatch(watchId)
-  }, [publishLocation, trackingLocation])
+  }, [clearDeniedLocation, publishLocation, trackingLocation])
   useEffect(() => {
     if (!trackingLocation || !userLocation || locationMovementTick === 0 || rideFoodPrompt?.routeId === route.id) return
     const nearbyStop = route.stops.map((stop, index) => {
@@ -1620,7 +1642,8 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
           <span aria-hidden="true">◎</span>{locating ? text('Finding nearby routes…', '가까운 코스를 찾는 중…') : text('Find routes near me', '내 위치로 가까운 코스 찾기')}
         </button>
         <p className="tour-location-result" role="status">
-          {locationError === 'denied' ? text('Location access was blocked. Choose a route below.', '위치 권한이 차단됐어요. 아래에서 코스를 선택해 주세요.')
+          {locationError === 'insecure' ? locationFeedback
+            : locationError === 'denied' ? text('Location access was blocked. Choose a route below.', '위치 권한이 차단됐어요. 아래에서 코스를 선택해 주세요.')
             : locationError === 'timeout' ? text('Location timed out. Please try again.', '위치를 찾는 시간이 초과됐어요. 다시 시도해 주세요.')
               : locationError === 'unavailable' ? text('Your location is unavailable. Choose a route below.', '현재 위치를 사용할 수 없어요. 아래에서 코스를 선택해 주세요.')
                 : nearestResult ? text(`Nearest stop: ${distanceLabel(nearestResult.distance)} away`, `가장 가까운 경유지까지 ${distanceLabel(nearestResult.distance)}`)
@@ -1818,6 +1841,11 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
             <button type="button" onClick={showCurrentLocation} aria-busy={locating} aria-label={text('Show my current location', '내 현재 위치 표시')}>{locating ? text('Locating…', '위치 확인 중…') : text('My location', '내 위치')}</button>
           </div>
           {(locationFeedbackRequested || !userLocation) && locationFeedback && <p className="tour-map-location-feedback" role="status">{locationFeedback}</p>}
+          {!locationFeedback && locationAccuracy && <p className="tour-map-location-feedback">
+            {approximateLocation
+              ? text(`Approximate location · within ${locationAccuracy}`, `대략적인 위치 · 오차 약 ${locationAccuracy}`)
+              : text(`Location accuracy · ${locationAccuracy}`, `위치 오차 약 ${locationAccuracy}`)}
+          </p>}
         </nav>
     {view === 'city' && <Suspense fallback={<div className="tour-maplibre-3d tour-map-starting">{map}<p className="tour-map-loading-label" role="status">{text('Preparing the 3D city view…', '3D 도시 지도를 준비하고 있어요…')}</p></div>}>
           <MapLibreRoute3D onMapCenterChange={reportMapCenter} key={view} viewMode="city" route={route} routePath={displayRoutePath} elevationProfile={elevationPoints} activeStopIndexes={activeStopIndexes} originStopIndex={originStopIndex} viaStopIndex={viaStopIndex} accessPath={approachPath} accessEstimated={activeApproachRoute?.estimated ?? false} walkPath={walkingPath} pickupStation={pickupStation} amenities={routeAmenities} showAmenities={showAmenities} bikeStations={mapBikeStations} showBikeStations={showBikeStations} season={displaySeason} weather={mapWeather} nightSky={nightSkyActive} routeConditions={routeConditions} restaurants={routeRestaurants} showCourse={showRidingRoute} hasDestination={hasDestination} showRestaurants={showRestaurants} showRoadInfo={showRoadInfo} showRiders={showRiders} cctvCameras={cctvCameras} showCctv={showCctv} showShadows={showShadows} locationFocusRequest={locationFocusRequest} onLocationFocused={confirmLocationFocused} zoomRequest={zoomRequest} rotationRequest={rotationRequest} onFoodGuideOpen={openFoodGuideAt} locale={locale} userLocation={userLocation} selectedStop={selectedStop} onSelectStop={selectStop} destinationPicking={destinationPicking} customDestination={customDestination} onPickDestination={chooseCustomDestination} onHoverStop={hoverStop} shadowAzimuth={solar.shadowAzimuth} sunElevation={solar.elevation} fallback={map} />

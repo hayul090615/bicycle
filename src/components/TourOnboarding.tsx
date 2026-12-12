@@ -14,7 +14,7 @@ const TUTORIAL_STEPS = [
   {
     icon: '📍',
     title: ['Your location', '내 위치 확인'],
-    description: ['The map opens on Seoul, then moves to your current location when location access is allowed.', '서울 전체 지도를 먼저 보여준 뒤, 위치 권한을 허용하면 내 위치로 이동해요.'],
+    description: ['Allow location access to see your device’s current location on the map.', '위치 권한을 허용하면 지도에 기기의 현재 위치가 표시돼요.'],
     tip: ['You can recenter the map with the location button.', '위치 버튼을 누르면 언제든 내 위치로 돌아올 수 있어요.'],
   },
   {
