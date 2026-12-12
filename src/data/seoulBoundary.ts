@@ -19,8 +19,8 @@ export const SEOUL_AREA: GeoJSON.Feature<GeoJSON.Polygon> = {
   properties: {},
   geometry: { type: 'Polygon', coordinates: [SEOUL_BOUNDARY] },
 }
-export const SEOUL_OUTSIDE_DIM_COLOR = '#f4f5f0'
-export const SEOUL_OUTSIDE_DIM_OPACITY = 0.45
+export const SEOUL_OUTSIDE_DIM_COLOR = '#b0b0b0'
+export const SEOUL_OUTSIDE_DIM_OPACITY = 0.36
 // 바깥 사각형에서 테두리 안을 구멍으로 뺀다. 서울 안에는 덮개를 그리지 않는다.
 export const SEOUL_OUTSIDE_MASK: GeoJSON.Feature<GeoJSON.Polygon> = {
   type: 'Feature',
