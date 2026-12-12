@@ -12,7 +12,7 @@ import type { RouteAmenity, RouteCondition, RouteElevationPoint, RouteRestaurant
 import { coloredRouteSegments } from '../services/routeGradient'
 import { createRouteMotion } from '../services/routeMotion'
 import { createCyclistMarker } from './cyclistMarker'
-import { SEOUL_BOUNDARY, SEOUL_BOUNDARY_COLOR, SEOUL_BOUNDARY_WIDTH, SEOUL_AREA_COLOR, SEOUL_AREA_OPACITY, SEOUL_OUTSIDE_MASK, SEOUL_OUTSIDE_DIM_COLOR, SEOUL_OUTSIDE_DIM_OPACITY } from '../data/seoulBoundary'
+import { SEOUL_BOUNDARY, SEOUL_BOUNDARY_COLOR, SEOUL_BOUNDARY_WIDTH, SEOUL_BOUNDARY_ACCENT_COLOR, SEOUL_BOUNDARY_ACCENT_WIDTH, SEOUL_AREA_COLOR, SEOUL_AREA_OPACITY, SEOUL_OUTSIDE_MASK, SEOUL_OUTSIDE_DIM_COLOR, SEOUL_OUTSIDE_DIM_OPACITY } from '../data/seoulBoundary'
 
 const MAX_GOOGLE_3D_CAMERA_RANGE = 180_000
 
@@ -156,6 +156,15 @@ export function GoogleRoute3D({ route, routePath, elevationProfile, activeStopIn
       outsideMask.path = SEOUL_OUTSIDE_MASK.geometry.coordinates[0].map(([lng, lat]) => ({ lat, lng, altitude: 0 }))
       outsideMask.innerPaths = SEOUL_OUTSIDE_MASK.geometry.coordinates.slice(1).map(ring => ring.map(([lng, lat]) => ({ lat, lng, altitude: 0 })))
       map.append(outsideMask)
+      const cityBoundaryAccent = new library.Polygon3DElement({
+        fillColor: '#00000000',
+        strokeColor: SEOUL_BOUNDARY_ACCENT_COLOR,
+        strokeWidth: SEOUL_BOUNDARY_ACCENT_WIDTH,
+        altitudeMode: library.AltitudeMode.CLAMP_TO_GROUND,
+        drawsOccludedSegments: true,
+      })
+      cityBoundaryAccent.path = SEOUL_BOUNDARY.map(([lng, lat]) => ({ lat, lng, altitude: 0 }))
+      map.append(cityBoundaryAccent)
       const cityBoundary = new library.Polygon3DElement({
         fillColor: `${SEOUL_AREA_COLOR}${Math.round(SEOUL_AREA_OPACITY * 255).toString(16).padStart(2, '0')}`,
         strokeColor: SEOUL_BOUNDARY_COLOR,

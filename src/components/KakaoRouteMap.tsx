@@ -15,7 +15,7 @@ import { localizeBikeStationName } from '../utils/localizeBikeStationName'
 import { coloredRouteSegments } from '../services/routeGradient'
 import { createRouteMotion } from '../services/routeMotion'
 import { createCyclistMarker } from './cyclistMarker'
-import { SEOUL_BIKE_MAP_BOUNDS_LATLNG, SEOUL_BOUNDARY, SEOUL_BOUNDARY_COLOR, SEOUL_BOUNDARY_WIDTH, SEOUL_AREA_COLOR, SEOUL_AREA_OPACITY, SEOUL_OUTSIDE_MASK, SEOUL_OUTSIDE_DIM_COLOR, SEOUL_OUTSIDE_DIM_OPACITY } from '../data/seoulBoundary'
+import { SEOUL_BIKE_MAP_BOUNDS_LATLNG, SEOUL_BOUNDARY, SEOUL_BOUNDARY_COLOR, SEOUL_BOUNDARY_WIDTH, SEOUL_BOUNDARY_ACCENT_COLOR, SEOUL_BOUNDARY_ACCENT_WIDTH, SEOUL_AREA_COLOR, SEOUL_AREA_OPACITY, SEOUL_OUTSIDE_MASK, SEOUL_OUTSIDE_DIM_COLOR, SEOUL_OUTSIDE_DIM_OPACITY } from '../data/seoulBoundary'
 
 const MAX_KAKAO_MAP_LEVEL = 9
 
@@ -128,6 +128,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
   const userOverlayRef = useRef<KakaoOverlay | null>(null)
   const cityMaskOverlayRef = useRef<KakaoOverlay | null>(null)
   const cityAreaOverlayRef = useRef<KakaoOverlay | null>(null)
+  const cityBoundaryAccentOverlayRef = useRef<KakaoOverlay | null>(null)
   const cityBoundaryOverlayRef = useRef<KakaoOverlay | null>(null)
   const destinationOverlayRef = useRef<KakaoOverlay | null>(null)
   const arrivalOverlayRef = useRef<KakaoOverlay | null>(null)
@@ -192,6 +193,14 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
         fillColor: SEOUL_AREA_COLOR,
         fillOpacity: SEOUL_AREA_OPACITY,
       })
+      cityBoundaryAccentOverlayRef.current = new api.Polyline({
+        map,
+        path: SEOUL_BOUNDARY.map(([lng, lat]) => new api.LatLng(lat, lng)),
+        strokeWeight: SEOUL_BOUNDARY_ACCENT_WIDTH,
+        strokeColor: SEOUL_BOUNDARY_ACCENT_COLOR,
+        strokeOpacity: 1,
+        strokeStyle: 'solid',
+      })
       cityBoundaryOverlayRef.current = new api.Polyline({
         map,
         path: SEOUL_BOUNDARY.map(([lng, lat]) => new api.LatLng(lat, lng)),
@@ -251,6 +260,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
       userOverlayRef.current?.setMap(null)
       cityMaskOverlayRef.current?.setMap(null)
       cityAreaOverlayRef.current?.setMap(null)
+      cityBoundaryAccentOverlayRef.current?.setMap(null)
       cityBoundaryOverlayRef.current?.setMap(null)
       destinationOverlayRef.current?.setMap(null)
       arrivalOverlayRef.current?.setMap(null)
@@ -268,6 +278,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
       userOverlayRef.current = null
       cityMaskOverlayRef.current = null
       cityAreaOverlayRef.current = null
+      cityBoundaryAccentOverlayRef.current = null
       cityBoundaryOverlayRef.current = null
       destinationOverlayRef.current = null
       arrivalOverlayRef.current = null

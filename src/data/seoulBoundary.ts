@@ -9,6 +9,8 @@ type Position = [number, number]
 export const SEOUL_BOUNDARY: Position[] = SEOUL_BIKE_SERVICE_BOUNDARY
 export const SEOUL_BOUNDARY_COLOR = '#9b5de5'
 export const SEOUL_BOUNDARY_WIDTH = 4
+export const SEOUL_BOUNDARY_ACCENT_COLOR = '#28ad7e'
+export const SEOUL_BOUNDARY_ACCENT_WIDTH = SEOUL_BOUNDARY_WIDTH + 3
 export const SEOUL_AREA_COLOR = '#28ad7e'
 export const SEOUL_AREA_OPACITY = 0
 // 서울 안쪽은 투명하게 두어 지도 색과 지명을 그대로 보여 준다.
