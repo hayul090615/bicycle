@@ -1,4 +1,5 @@
 import type { MapZoomRequest } from '../types/map'
+import { amenityMarkerContent, amenityMarkerLabel } from './amenityMarker'
 import { siteText } from '../services/tourTranslations'
 import type { SiteLocale } from '../services/siteLocale'
 /**
@@ -732,8 +733,8 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
       const marker = document.createElement('button')
       marker.type = 'button'
       marker.className = `tour-amenity-icon tour-amenity-icon--${amenity.kind}`
-      marker.innerHTML = `<span>${glyphs[amenity.kind]}</span><b>${shortLabels[amenity.kind]}</b>`
-      marker.title = `${labels[amenity.kind]}${amenity.name ? ` · ${amenity.name}` : ''}`
+      marker.append(amenityMarkerContent(glyphs[amenity.kind], amenityMarkerLabel(amenity, shortLabels[amenity.kind], locale)))
+      marker.title = amenity.kind === 'convenience' && amenity.name ? amenity.name : `${labels[amenity.kind]}${amenity.name ? ` · ${amenity.name}` : ''}`
       marker.setAttribute('aria-label', marker.title)
       marker.addEventListener('click', event => { event.stopPropagation(); onFoodGuideOpen([amenity.lng, amenity.lat], marker) })
       return new api.CustomOverlay({ map, position: new api.LatLng(amenity.lat, amenity.lng), content: marker, clickable: true, xAnchor: .5, yAnchor: .5, zIndex: 8 })

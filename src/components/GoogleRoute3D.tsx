@@ -1,4 +1,5 @@
 import type { MapZoomRequest } from '../types/map'
+import { amenityMarkerLabel } from './amenityMarker'
 import { siteText } from '../services/tourTranslations'
 import type { SiteLocale } from '../services/siteLocale'
 /**
@@ -374,7 +375,7 @@ export function GoogleRoute3D({ route, routePath, elevationProfile, activeStopIn
     amenityMarkersRef.current = amenities.map(place => {
       const [icon, ko, en] = labels[place.kind]
       const marker = new library.Marker3DInteractiveElement({ position: { lat: place.lat, lng: place.lng },
-        label: icon, title: place.name || (siteText(locale, en, ko)), altitudeMode: library.AltitudeMode.CLAMP_TO_GROUND, drawsWhenOccluded: false })
+        label: amenityMarkerLabel(place, icon, locale), title: place.name || (siteText(locale, en, ko)), altitudeMode: library.AltitudeMode.CLAMP_TO_GROUND, drawsWhenOccluded: false })
       marker.addEventListener('gmp-click', () => onFoodGuideOpen([place.lng, place.lat], marker))
       map.append(marker)
       return marker

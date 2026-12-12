@@ -34,6 +34,7 @@ import { fetchSeoulToiletsAlongRoute } from '../services/seoulToilets'
 import { isInsideSeoul, isWithinSeoulMapBounds, SEOUL_BIKE_MAP_BOUNDS_LATLNG, SEOUL_BOUNDARY, SEOUL_BOUNDARY_COLOR, SEOUL_BOUNDARY_WIDTH, SEOUL_BOUNDARY_ACCENT_COLOR, SEOUL_BOUNDARY_ACCENT_WIDTH, SEOUL_AREA_COLOR, SEOUL_AREA_OPACITY, SEOUL_OUTSIDE_MASK, SEOUL_OUTSIDE_DIM_COLOR, SEOUL_OUTSIDE_DIM_OPACITY } from '../data/seoulBoundary'
 import { coloredRouteSegments } from '../services/routeGradient'
 import type { MapZoomRequest } from '../types/map'
+import { amenityMarkerContent, amenityMarkerLabel } from './amenityMarker'
 
 const MapLibreRoute3D = lazy(() => import('./MapLibreRoute3D').then(module => ({ default: module.MapLibreRoute3D })))
 const SEOUL_REFERENCE = { lat: 37.5665, lng: 126.978 }
@@ -128,6 +129,7 @@ function readRentalDeadline(): number | null {
 
 /** 선택 언어와 시설 종류에 맞는 지도 표시 이름을 만든다. */
 function amenityTitle(amenity: RouteAmenity, locale: SiteLocale) {
+  if (amenity.kind === 'convenience' && amenity.name) return amenity.name
   const labels: Record<RouteAmenity['kind'], string> = siteText(locale, { pump: 'Bike pump', water: 'Drinking water', toilet: 'Public toilet', convenience: 'Convenience store' , parking: 'Bicycle parking', repair: 'Bicycle repair', visit: 'Attraction'}, { pump: '공기주입기', water: '음수대', toilet: '공중화장실', convenience: '편의점' , parking: '자전거 주차', repair: '자전거 수리', visit: '관광 명소'})
   return `${labels[amenity.kind]}${amenity.name ? ` · ${amenity.name}` : ''}`
 }
@@ -1522,11 +1524,16 @@ export function TourRouteExplorer({ route, routes, category, onRouteSelect, loca
     {walkingPoints.length > 1 && <Polyline positions={walkingPoints} pathOptions={{ color: '#fff', weight: 8, opacity: .95 }} />}
     {walkingPoints.length > 1 && <Polyline positions={walkingPoints} pathOptions={{ color: '#546a78', weight: 4, opacity: 1, dashArray: '6 6' }} />}
     {showBikeStations && <BikeStationMarkers stations={mapBikeStations} locale={locale} />}
-    {showAmenities && routeAmenities.map(amenity => <Marker key={amenity.id} position={[amenity.lat, amenity.lng]}
-      eventHandlers={{ click: event => openFoodGuideAt([amenity.lng, amenity.lat], event.target.getElement()) }}
-      icon={divIcon({ className: `tour-amenity-icon tour-amenity-icon--${amenity.kind}`, html: `<span>${AMENITY_DISPLAY[amenity.kind].icon}</span><b>${siteText(locale, AMENITY_DISPLAY[amenity.kind].shortEn, AMENITY_DISPLAY[amenity.kind].shortKo)}</b>`, iconSize: [86, 34], iconAnchor: [43, 17] })}>
-      <Tooltip>{amenityTitle(amenity, locale)} · {distanceLabel(amenity.distanceMeters)}</Tooltip>
-    </Marker>)}
+    {showAmenities && routeAmenities.map(amenity => {
+      const { icon, shortEn, shortKo } = AMENITY_DISPLAY[amenity.kind]
+      const label = amenityMarkerLabel(amenity, siteText(locale, shortEn, shortKo), locale)
+      const title = amenityTitle(amenity, locale)
+      const markerIcon = divIcon({ className: `tour-amenity-icon tour-amenity-icon--${amenity.kind}`, html: amenityMarkerContent(icon, label), iconSize: [86, 34], iconAnchor: [43, 17] })
+      return <Marker key={amenity.id} position={[amenity.lat, amenity.lng]} title={title} icon={markerIcon}
+        eventHandlers={{ click: event => openFoodGuideAt([amenity.lng, amenity.lat], event.target.getElement()) }}>
+        <Tooltip>{title} · {distanceLabel(amenity.distanceMeters)}</Tooltip>
+      </Marker>
+    })}
     {userLocation && <Marker position={[userLocation.lat, userLocation.lng]} title={text('You are here', '내 위치')} icon={locationIcon} zIndexOffset={1000}>
       <Tooltip direction="top">{text('You are here', '내 위치')}{userLocation.accuracy !== undefined ? ` · ±${Math.round(userLocation.accuracy)} m` : ''}</Tooltip>
     </Marker>}

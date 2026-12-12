@@ -1,4 +1,5 @@
 import type { MapZoomRequest } from '../types/map'
+import { amenityMarkerContent, amenityMarkerLabel } from './amenityMarker'
 import { siteText } from '../services/tourTranslations'
 import type { SiteLocale } from '../services/siteLocale'
 /**
@@ -553,8 +554,8 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
       const element = document.createElement('button')
       element.type = 'button'
       element.className = `tour-amenity-icon tour-amenity-icon--${amenity.kind}`
-      element.innerHTML = `<span>${glyphs[amenity.kind]}</span><b>${shortLabels[amenity.kind]}</b>`
-      element.title = `${labels[amenity.kind]}${amenity.name ? ` · ${amenity.name}` : ''}`
+      element.append(amenityMarkerContent(glyphs[amenity.kind], amenityMarkerLabel(amenity, shortLabels[amenity.kind], locale)))
+      element.title = amenity.kind === 'convenience' && amenity.name ? amenity.name : `${labels[amenity.kind]}${amenity.name ? ` · ${amenity.name}` : ''}`
       element.setAttribute('aria-label', element.title)
       element.addEventListener('click', event => { event.stopPropagation(); onFoodGuideOpen([amenity.lng, amenity.lat], element) })
       return new maplibregl.Marker({ element, anchor: 'center' }).setLngLat([amenity.lng, amenity.lat]).addTo(map)

@@ -4,6 +4,7 @@ import type { SiteLocale } from '../services/siteLocale'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { NearbyPlace, NearbyPlaceCategory } from '../services/nearbyPlaces'
 import { fetchPlaceReviews, type PlaceReviews } from '../services/placeReviews'
+import { convenienceStoreBrand } from './amenityMarker'
 import './PlaceReviewPopup.css'
 
 const CATEGORY_LABELS: Record<NearbyPlaceCategory, [string, string]> = {
@@ -24,6 +25,7 @@ export function PlaceReviewPopup({ place, region, locale, anchor, onClose, onNav
   const reviews = data?.id === place.id ? data : null
   const posts = reviews?.result.posts.length ? reviews.result.posts : (place.blog ? [place.blog] : [])
   const rating = reviews?.result.rating ?? null
+  const brand = place.category === 'convenience' ? convenienceStoreBrand(place.name, locale) : undefined
 
   useEffect(() => {
     const controller = new AbortController()
@@ -82,7 +84,7 @@ export function PlaceReviewPopup({ place, region, locale, anchor, onClose, onNav
     <p className="tour-place-review-status">{place.category === 'toilet'
       ? (siteText(locale, '🚻 Check availability on site.', '🚻 이용 가능 여부를 현장에서 확인해 주세요.'))
       : (siteText(locale, 'Check opening hours before visiting.', '방문 전 운영시간을 확인해 주세요.'))}</p>
-    <div className="tour-place-review-tags"><span>{siteText(locale, CATEGORY_LABELS[place.category][1], CATEGORY_LABELS[place.category][0])}</span>
+    <div className="tour-place-review-tags"><span>{brand ?? siteText(locale, CATEGORY_LABELS[place.category][1], CATEGORY_LABELS[place.category][0])}</span>
       <span className="tour-place-review-distance">{Math.round(place.distanceMeters)}m</span>
       <span>{siteText(locale, 'Check opening hours', '운영시간 확인 필요')}</span>
     </div>
