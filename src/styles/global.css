@@ -3936,8 +3936,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #73e0bd; outline-
 }
 .tour-screen .tour-map-view-dock > div,
 .tour-screen .tour-map-type-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; }
-.tour-screen .tour-map-view-dock > div:first-child { grid-template-columns: minmax(0, 1fr); }
+.tour-screen .tour-map-view-dock > .tour-map-view-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tour-screen .tour-map-view-dock button,
+.tour-screen .tour-map-view-dock a,
 .tour-screen .tour-map-type-switch button {
   min-width: 0;
   min-height: 34px;
@@ -3949,6 +3950,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #73e0bd; outline-
   font: 800 .65rem 'Noto Sans KR', sans-serif;
   cursor: pointer;
 }
+.tour-screen .tour-map-view-dock a { text-decoration: none; }
+.tour-screen .tour-map-view-dock .tour-map-zoom button { font-size: 1.25rem; line-height: 1; }
+.tour-map-location-feedback { margin: 0; padding: .3rem; color: #314e3f; font-size: .68rem; line-height: 1.45; overflow-wrap: anywhere; }
+.tour-screen--dark .tour-map-location-feedback { color: #edf3ea; }
 .tour-screen .tour-map-view-dock button[aria-pressed="true"],
 .tour-screen .tour-map-type-switch button[aria-pressed="true"] {
   border-color: #18533a;
@@ -3957,13 +3962,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid #73e0bd; outline-
 }
 .tour-screen--dark .tour-map-view-dock { border-color: #43574a; background: #1c2b23ed; }
 .tour-screen--dark .tour-map-view-dock button,
+.tour-screen--dark .tour-map-view-dock a,
 .tour-screen--dark .tour-map-type-switch button { border-color: #43574a; color: #e4ede4; background: #26372d; }
 .tour-screen--dark .tour-map-view-dock button[aria-pressed="true"],
 .tour-screen--dark .tour-map-type-switch button[aria-pressed="true"] { border-color: #49835e; color: #fff; background: #286344; }
 .tour-screen .tour-explorer-grid--menu-open .tour-map-view-dock { display: none; }
 @media (max-width: 900px) {
-  .tour-screen .tour-map-view-dock { top: 7rem; left: .55rem; width: 118px; padding: .25rem; gap: .22rem; }
-  .tour-screen .tour-map-view-dock button { min-height: 35px; padding: .25rem .1rem; font-size: .58rem; }
+  .tour-screen .tour-map-view-dock { top: 7rem; left: .55rem; width: 154px; padding: .25rem; gap: .22rem; }
+  .tour-screen .tour-map-view-dock :is(button, a) { min-height: 42px; padding: .25rem .1rem; font-size: .66rem; }
 }
 
 

@@ -1,3 +1,4 @@
+import type { MapZoomRequest } from '../types/map'
 import { siteText } from '../services/tourTranslations'
 import type { SiteLocale } from '../services/siteLocale'
 /**
@@ -17,7 +18,7 @@ import { createRouteMotion } from '../services/routeMotion'
 import { createCyclistMarker } from './cyclistMarker'
 import { SEOUL_BIKE_MAP_BOUNDS_LATLNG, SEOUL_BOUNDARY, SEOUL_BOUNDARY_COLOR, SEOUL_BOUNDARY_WIDTH, SEOUL_BOUNDARY_ACCENT_COLOR, SEOUL_BOUNDARY_ACCENT_WIDTH, SEOUL_AREA_COLOR, SEOUL_AREA_OPACITY, SEOUL_OUTSIDE_MASK, SEOUL_OUTSIDE_DIM_COLOR, SEOUL_OUTSIDE_DIM_OPACITY } from '../data/seoulBoundary'
 
-const MAX_KAKAO_MAP_LEVEL = 9
+const MAX_KAKAO_MAP_LEVEL = 11
 
 type MapPoint = { lat: number; lng: number }
 
@@ -74,7 +75,7 @@ function makeCctvPopup(camera: PublicCamera, locale: SiteLocale, close: () => vo
   return popup
 }
 
-export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIndexes, originStopIndex, viaStopIndex, accessPath, accessEstimated, walkPath, amenities, showAmenities, bikeStations, showBikeStations, onMapCenterChange, showRiders, routeConditions, restaurants, showCourse, hasDestination, showRestaurants, showRoadInfo, showCctv, cctvCameras, locationFocusRequest, locale, userLocation, selectedStop, kakaoMapType, roadviewEnabled, roadviewPosition, onSelectRoadview, onSelectStop, destinationPicking, customDestination, onPickDestination, onHoverStop, onFoodGuideOpen, fallback }: {
+export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIndexes, originStopIndex, viaStopIndex, accessPath, accessEstimated, walkPath, amenities, showAmenities, bikeStations, showBikeStations, onMapCenterChange, showRiders, routeConditions, restaurants, showCourse, hasDestination, showRestaurants, showRoadInfo, showCctv, cctvCameras, locationFocusRequest, zoomRequest, locale, userLocation, selectedStop, kakaoMapType, roadviewEnabled, roadviewPosition, onSelectRoadview, onSelectStop, destinationPicking, customDestination, onPickDestination, onHoverStop, onFoodGuideOpen, fallback }: {
   route: TouristRoute
   routePath: LonLat[] | null
   elevationProfile: RouteElevationPoint[]
@@ -99,6 +100,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
   showCctv: boolean
   cctvCameras: PublicCamera[]
   locationFocusRequest: number
+  zoomRequest: MapZoomRequest | null
   locale: SiteLocale
   userLocation: { lat: number; lng: number; heading?: number; accuracy?: number } | null
   selectedStop: number | null
@@ -139,6 +141,8 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
   const activePopupRef = useRef<KakaoOverlay | null>(null)
   const activePopupIdRef = useRef<string | null>(null)
   const lastLocationFocusRequestRef = useRef(0)
+  const latestUserLocation = useRef(userLocation)
+  latestUserLocation.current = userLocation
   const initialSeoulViewAtRef = useRef<number | null>(null)
   const locationFocusTimerRef = useRef<number | null>(null)
   // useState는 화면에 필요한 값을 기억한다. set으로 시작하는 함수를 부르면 새 값으로 화면도 바뀐다.
@@ -172,9 +176,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
       apiRef.current = api
       mapRef.current = map
       mapCreated = true
-      api.event.addListener(map, 'zoom_changed', () => {
-        if (map.getLevel() > MAX_KAKAO_MAP_LEVEL) map.setLevel(MAX_KAKAO_MAP_LEVEL, { animate: false })
-      })
+      map.setMaxLevel(MAX_KAKAO_MAP_LEVEL)
       cityMaskOverlayRef.current = new api.Polygon({
         map,
         path: SEOUL_OUTSIDE_MASK.geometry.coordinates.map(ring => ring.map(([lng, lat]) => new api.LatLng(lat, lng))),
@@ -215,6 +217,8 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
         const center = readMapCenter(map)
         if (!center) return
         const { lat: centerLat, lng: centerLng } = center
+        const location = latestUserLocation.current
+        if (location && (location.lat < 37.28 || location.lat > 37.84 || location.lng < 126.62 || location.lng > 127.34)) return
         const lat = Math.max(37.28, Math.min(37.84, centerLat))
         const lng = Math.max(126.62, Math.min(127.34, centerLng))
         if (lat !== centerLat || lng !== centerLng) {
@@ -407,7 +411,7 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
       map.setLevel(level, { animate: false })
       map.setCenter(new api.LatLng((south + north) / 2, (west + east) / 2))
     }
-  }, [activeStopIndexes, customDestination, elevationProfile, hasDestination, linePoints, locale, locationFocusRequest, onHoverStop, onSelectStop, originStopIndex, points, route, safeAccessPath, safeRoutePath, safeWalkPath, selectedStop, showCourse, status, viaStopIndex])
+  }, [activeStopIndexes, customDestination, elevationProfile, hasDestination, linePoints, locale, onHoverStop, onSelectStop, originStopIndex, points, route, safeAccessPath, safeRoutePath, safeWalkPath, selectedStop, showCourse, status, viaStopIndex])
 
   useEffect(() => {
     const map = mapRef.current
@@ -552,12 +556,13 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
   useEffect(() => {
     const map = mapRef.current
     const api = apiRef.current
-    if (!map || !api || status !== 'ready' || (roadviewSelectionRef.current.enabled && !showCctv) || !locationFocusRequest || locationFocusRequest === lastLocationFocusRequestRef.current || !userLocation) return
+    if (!map || !api || status !== 'ready' || (roadviewEnabled && !showCctv) || !locationFocusRequest || locationFocusRequest === lastLocationFocusRequestRef.current || !userLocation) return
     if (locationFocusTimerRef.current !== null) window.clearTimeout(locationFocusTimerRef.current)
     const focusLocation = () => {
       lastLocationFocusRequestRef.current = locationFocusRequest
-      map.setLevel(4, { animate: true })
-      map.setCenter(new api.LatLng(userLocation.lat, userLocation.lng))
+      const location = latestUserLocation.current ?? userLocation
+      map.setLevel(4, { animate: false })
+      map.setCenter(new api.LatLng(location.lat, location.lng))
       window.requestAnimationFrame(() => map.relayout())
       locationFocusTimerRef.current = null
     }
@@ -568,7 +573,14 @@ export function KakaoRouteMap({ route, routePath, elevationProfile, activeStopIn
     return () => {
       if (locationFocusTimerRef.current !== null) window.clearTimeout(locationFocusTimerRef.current)
     }
-  }, [locationFocusRequest, showCctv, status, userLocation])
+  }, [locationFocusRequest, roadviewEnabled, showCctv, status, userLocation])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || status !== 'ready' || !zoomRequest) return
+    const level = Math.max(1, Math.min(MAX_KAKAO_MAP_LEVEL, map.getLevel() - zoomRequest.delta))
+    map.setLevel(level, { animate: false })
+  }, [status, zoomRequest])
 
   useEffect(() => () => {
     if (locationFocusTimerRef.current !== null) window.clearTimeout(locationFocusTimerRef.current)

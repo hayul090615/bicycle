@@ -5,7 +5,7 @@ import type { SiteLocale } from '../services/siteLocale'
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { loadKakaoMaps, type KakaoMapsApi, type KakaoRoadview, type KakaoRoadviewClient } from '../services/kakaoMaps'
+import { kakaoRoadviewUrl, loadKakaoMaps, type KakaoMapsApi, type KakaoRoadview, type KakaoRoadviewClient } from '../services/kakaoMaps'
 import type { LonLat } from '../services/bikeRoute'
 import { RoadviewRouteRibbon } from './RoadviewRouteRibbon'
 import { RoadviewCompass } from './RoadviewCompass'
@@ -332,6 +332,7 @@ export function KakaoRoadviewPanel({ target, locale, onClose, onPositionChange, 
         {status !== 'loading' && <>
           <small>{siteText(locale, 'Select another road on the map.', '지도에서 다른 도로를 선택해 보세요.')}</small>
           <button type="button" onClick={() => setRetry(value => value + 1)}>{siteText(locale, 'Retry', '다시 시도')}</button>
+          <a href={kakaoRoadviewUrl(target)} target="_blank" rel="noopener noreferrer">{siteText(locale, 'Open in Kakao Map', '카카오맵에서 열기')}</a>
         </>}
       </div>}
     </div>

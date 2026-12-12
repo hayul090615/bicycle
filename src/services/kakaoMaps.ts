@@ -3,6 +3,10 @@
  */
 export const hasKakaoMapsKey = Boolean(import.meta.env.VITE_KAKAO_MAP_KEY?.trim())
 
+export function kakaoRoadviewUrl({ lat, lng }: { lat: number; lng: number }) {
+  return `https://map.kakao.com/link/roadview/${lat.toFixed(6)},${lng.toFixed(6)}`
+}
+
 export interface KakaoLatLng {
   getLat(): number
   getLng(): number
@@ -30,6 +34,7 @@ export interface KakaoMap {
   setCursor(cursor: string): void
   setBounds(bounds: KakaoBounds, paddingTop?: number, paddingRight?: number, paddingBottom?: number, paddingLeft?: number): void
   setLevel(level: number, options?: { animate?: boolean }): void
+  setMaxLevel(level: number): void
   setMapTypeId(mapTypeId: string): void
   addOverlayMapTypeId(mapTypeId: string): void
   removeOverlayMapTypeId(mapTypeId: string): void

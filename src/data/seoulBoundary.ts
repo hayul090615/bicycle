@@ -58,6 +58,10 @@ export const SEOUL_BIKE_MAP_BOUNDS_LONLAT: [[number, number], [number, number]] 
   [mapEast, mapNorth],
 ]
 
+export function isWithinSeoulMapBounds(lat: number, lng: number) {
+  return lat >= mapSouth && lat <= mapNorth && lng >= mapWest && lng <= mapEast
+}
+
 /** 누른 위치가 대여소까지 확장한 테두리 안인지 확인한다. 선 위의 점도 선택할 수 있다. */
 export function isInsideSeoul(lat: number, lng: number) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false

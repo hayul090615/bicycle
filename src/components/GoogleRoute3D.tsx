@@ -1,3 +1,4 @@
+import type { MapZoomRequest } from '../types/map'
 import { siteText } from '../services/tourTranslations'
 import type { SiteLocale } from '../services/siteLocale'
 /**
@@ -47,7 +48,7 @@ function sampleRiderPositions(path: LonLat[], count: number): LonLat[] {
   })
 }
 
-export function GoogleRoute3D({ route, routePath, elevationProfile, activeStopIndexes, originStopIndex, viaStopIndex, accessPath, routeConditions, restaurants, amenities, showAmenities, showCourse, showRestaurants, showRoadInfo, showRiders, showCctv, cctvCameras, locationFocusRequest, rotationRequest, locale, userLocation, selectedStop, onSelectStop, onHoverStop, onFoodGuideOpen, fallback }: {
+export function GoogleRoute3D({ route, routePath, elevationProfile, activeStopIndexes, originStopIndex, viaStopIndex, accessPath, routeConditions, restaurants, amenities, showAmenities, showCourse, showRestaurants, showRoadInfo, showRiders, showCctv, cctvCameras, locationFocusRequest, zoomRequest, rotationRequest, locale, userLocation, selectedStop, onSelectStop, onHoverStop, onFoodGuideOpen, fallback }: {
   route: TouristRoute; locale: SiteLocale; selectedStop: number | null
   routePath: LonLat[] | null
   elevationProfile: RouteElevationPoint[]
@@ -66,6 +67,7 @@ export function GoogleRoute3D({ route, routePath, elevationProfile, activeStopIn
   showCctv: boolean
   cctvCameras: PublicCamera[]
   locationFocusRequest: number
+  zoomRequest: MapZoomRequest | null
   rotationRequest: { direction: 'left' | 'right' | 'up' | 'down'; serial: number } | null
   userLocation: { lat: number; lng: number; accuracy?: number } | null
   onSelectStop: (index: number) => void; onHoverStop: (index: number | null) => void
@@ -477,6 +479,14 @@ export function GoogleRoute3D({ route, routePath, elevationProfile, activeStopIn
     map.stopCameraAnimation()
     map.flyCameraTo({ endCamera: focusCamera, durationMillis: 600 })
   }, [locationFocusRequest, route, selectedStop, status, userLocation])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || status !== 'ready' || !zoomRequest) return
+    map.stopCameraAnimation()
+    map.range = Math.max(150, Math.min(MAX_GOOGLE_3D_CAMERA_RANGE, map.range / 2 ** zoomRequest.delta))
+    rotatedCameraRef.current = { center: map.center, range: map.range, heading: map.heading, tilt: map.tilt }
+  }, [status, zoomRequest])
 
   useEffect(() => {
     const map = mapRef.current

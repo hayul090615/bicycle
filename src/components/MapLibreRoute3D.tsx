@@ -1,3 +1,4 @@
+import type { MapZoomRequest } from '../types/map'
 import { siteText } from '../services/tourTranslations'
 import type { SiteLocale } from '../services/siteLocale'
 /**
@@ -11,7 +12,7 @@ import { getTouristStation, type TourSeason, type TouristRoute } from '../data/t
 import { castBuildingShadow } from '../utils/buildingShadow'
 import { localizeBikeStationName } from '../utils/localizeBikeStationName'
 import { createCyclistMarker } from './cyclistMarker'
-import { SEOUL_BIKE_MAP_BOUNDS_LONLAT, SEOUL_BOUNDARY, SEOUL_BOUNDARY_COLOR, SEOUL_BOUNDARY_WIDTH, SEOUL_BOUNDARY_ACCENT_COLOR, SEOUL_BOUNDARY_ACCENT_WIDTH, SEOUL_AREA, SEOUL_AREA_COLOR, SEOUL_AREA_OPACITY, SEOUL_OUTSIDE_MASK, SEOUL_OUTSIDE_DIM_COLOR, SEOUL_OUTSIDE_DIM_OPACITY } from '../data/seoulBoundary'
+import { isWithinSeoulMapBounds, SEOUL_BIKE_MAP_BOUNDS_LONLAT, SEOUL_BOUNDARY, SEOUL_BOUNDARY_COLOR, SEOUL_BOUNDARY_WIDTH, SEOUL_BOUNDARY_ACCENT_COLOR, SEOUL_BOUNDARY_ACCENT_WIDTH, SEOUL_AREA, SEOUL_AREA_COLOR, SEOUL_AREA_OPACITY, SEOUL_OUTSIDE_MASK, SEOUL_OUTSIDE_DIM_COLOR, SEOUL_OUTSIDE_DIM_OPACITY } from '../data/seoulBoundary'
 import type { LonLat } from '../services/bikeRoute'
 import type { PublicCamera } from '../services/publicCctv'
 import type { NearbyBikeStation } from '../services/nearbyBikes'
@@ -154,7 +155,7 @@ function makeBuildingShadows(features: MapGeoJSONFeature[], sunElevation: number
   return { type: 'FeatureCollection', features: output }
 }
 
-export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, activeStopIndexes, originStopIndex, viaStopIndex, accessPath, accessEstimated, walkPath, pickupStation, amenities, showAmenities, bikeStations, showBikeStations, season, weather, nightSky, routeConditions, restaurants, showCourse, hasDestination, showRestaurants, showRoadInfo, showRiders, cctvCameras, showCctv, showShadows, locationFocusRequest, rotationRequest, onFoodGuideOpen, onMapCenterChange, locale, userLocation, selectedStop, onSelectStop, destinationPicking, customDestination, onPickDestination, onHoverStop, shadowAzimuth, sunElevation, fallback }: {
+export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, activeStopIndexes, originStopIndex, viaStopIndex, accessPath, accessEstimated, walkPath, pickupStation, amenities, showAmenities, bikeStations, showBikeStations, season, weather, nightSky, routeConditions, restaurants, showCourse, hasDestination, showRestaurants, showRoadInfo, showRiders, cctvCameras, showCctv, showShadows, locationFocusRequest, zoomRequest, rotationRequest, onFoodGuideOpen, onMapCenterChange, locale, userLocation, selectedStop, onSelectStop, destinationPicking, customDestination, onPickDestination, onHoverStop, shadowAzimuth, sunElevation, fallback }: {
   viewMode: 'city' | 'satellite' | 'map'
   route: TouristRoute
   routePath: LonLat[] | null
@@ -184,6 +185,7 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
   showCctv: boolean
   showShadows: boolean
   locationFocusRequest: number
+  zoomRequest: MapZoomRequest | null
   rotationRequest: { direction: 'left' | 'right' | 'up' | 'down'; serial: number } | null
   onMapCenterChange: (point: { lat: number; lng: number }) => void
   onFoodGuideOpen: (point: LonLat, anchor?: Element, previewOnly?: boolean) => void
@@ -217,6 +219,9 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
   const lastLocationFocusRequestRef = useRef(0)
   const initialSeoulViewAtRef = useRef<number | null>(null)
   const locationFocusTimerRef = useRef<number | null>(null)
+  const locationOutsideMap = userLocation !== null && !isWithinSeoulMapBounds(userLocation.lat, userLocation.lng)
+  const latestUserLocation = useRef(userLocation)
+  latestUserLocation.current = userLocation
   const shadowAzimuthRef = useRef(shadowAzimuth)
   const sunElevationRef = useRef(sunElevation)
   const nightSkyRef = useRef(nightSky)
@@ -252,7 +257,7 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
       style: STYLE_URL,
       center: initialCenter.current ?? [points[0].lng, points[0].lat],
       zoom: 11.2,
-      minZoom: 9.5,
+      minZoom: 8,
       maxBounds: SEOUL_BIKE_MAP_BOUNDS_LONLAT,
       pitch: is3DView ? 68 : 0,
       bearing: is3DView ? -10 : 0,
@@ -866,7 +871,7 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
       return
     }
     if (!hasDestination && selectedStop === null && initialSeoulViewAtRef.current !== null) return
-    if (!hasDestination && locationFocusRequest > 0 && selectedStop === null && userLocation) return
+    if (!hasDestination && locationFocusRequest > 0 && selectedStop === null && latestUserLocation.current) return
     if (!hasDestination && locationFocusRequest === 0 && selectedStop === null) return
     if (hasDestination) {
       const bounds = new maplibregl.LngLatBounds()
@@ -888,7 +893,12 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
     const bounds = new maplibregl.LngLatBounds()
     linePoints.forEach(point => bounds.extend(point))
     map.fitBounds(bounds, { padding: { top: 48, right: 52, bottom: 48, left: 52 }, maxZoom: 15, pitch: isFlatMap ? 0 : 66, bearing: isFlatMap ? 0 : -6, duration: 480 })
-  }, [accessPath, hasDestination, isFlatMap, linePoints, locationFocusRequest, points, selectedStop, status, userLocation, walkPath])
+  }, [accessPath, hasDestination, isFlatMap, linePoints, locationFocusRequest, points, selectedStop, status, walkPath])
+
+  useEffect(() => {
+    if (status !== 'ready') return
+    mapRef.current?.setMaxBounds(locationOutsideMap ? null : SEOUL_BIKE_MAP_BOUNDS_LONLAT)
+  }, [locationOutsideMap, status])
 
   useEffect(() => {
     const map = mapRef.current
@@ -896,22 +906,9 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
     if (locationFocusTimerRef.current !== null) window.clearTimeout(locationFocusTimerRef.current)
     const focusLocation = () => {
       lastLocationFocusRequestRef.current = locationFocusRequest
-      if (selectedStop === null) {
-        map.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: 16, pitch: is3DView ? 66 : 0, bearing: is3DView ? userLocation.heading ?? 0 : 0, duration: 700, essential: false })
-        locationFocusTimerRef.current = null
-        return
-      }
-      const destination = points[selectedStop ?? points.length - 1]
-      const bounds = new maplibregl.LngLatBounds([userLocation.lng, userLocation.lat], [destination.lng, destination.lat])
-      ;[...(walkPath ?? []), ...(accessPath ?? [])].forEach(point => bounds.extend(point))
-      map.fitBounds(bounds, {
-        padding: { top: 88, right: 88, bottom: 88, left: 88 },
-        maxZoom: 16,
-        pitch: is3DView ? 66 : 0,
-        bearing: is3DView ? bearingToDestination(userLocation, destination) : 0,
-        duration: 720,
-        essential: false,
-      })
+      const location = latestUserLocation.current ?? userLocation
+      const heading = selectedStop === null ? location.heading ?? 0 : bearingToDestination(location, points[selectedStop])
+      map.flyTo({ center: [location.lng, location.lat], zoom: 16, pitch: is3DView ? 50 : 0, bearing: is3DView ? heading : 0, duration: 700, essential: false })
       locationFocusTimerRef.current = null
     }
     const overviewAt = initialSeoulViewAtRef.current
@@ -921,7 +918,13 @@ export function MapLibreRoute3D({ viewMode, route, routePath, elevationProfile, 
     return () => {
       if (locationFocusTimerRef.current !== null) window.clearTimeout(locationFocusTimerRef.current)
     }
-  }, [accessPath, is3DView, locationFocusRequest, points, selectedStop, status, userLocation, walkPath])
+  }, [is3DView, locationFocusRequest, points, selectedStop, status, userLocation])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || status !== 'ready' || !zoomRequest) return
+    map.stop().zoomTo(map.getZoom() + zoomRequest.delta, { duration: 0 })
+  }, [status, zoomRequest])
 
   useEffect(() => {
     const map = mapRef.current

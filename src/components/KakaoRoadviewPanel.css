@@ -135,6 +135,7 @@
 }
 .tour-roadview-panel__status > p { margin: 0; font-size: .8rem; line-height: 1.5; }
 .tour-roadview-panel__status > small { color: #cbded1; font-size: .7rem; line-height: 1.5; }
+.tour-roadview-panel__status > a { color: #e2f5e8; font-size: .75rem; }
 .tour-roadview-panel__status > button {
   flex-shrink: 0;
   min-height: 34px;
